@@ -1,0 +1,101 @@
+
+.session-chat-scroll {
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  
+}
+.session-profile-panel > .overflow-y-auto {
+  
+  scrollbar-gutter: stable both-edges;
+}
+.session-list-groups {
+  
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+.session-transcript-body {
+  min-height: 100%;
+}
+.session-transcript-loading {
+  padding-top: var(--work-transcript-top-inset, 0px);
+  background: var(--work-transcript-surface, var(--background));
+}
+.session-transcript-loading[data-visible="false"] {
+  visibility: hidden;
+  pointer-events: none;
+}
+.session-chat-scroll[data-preparing="true"]:not([data-enter="switch"]) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.session-chat-scroll[data-enter="switch"] {
+  opacity: 1;
+  pointer-events: none;
+}
+
+.session-chat-scroll[data-preparing="true"] .session-transcript-content {
+  visibility: hidden;
+}
+
+
+.session-transcript-content {
+  transition: opacity 200ms ease-out;
+}
+.session-chat-scroll[data-enter="switch"] .session-transcript-content {
+  opacity: 0.55;
+}
+
+.work-content-layout {
+  transition: opacity 200ms ease-out;
+}
+.work-content-layout[data-conversation-switch="true"] {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.work-content-layout[data-conversation-switch="true"]
+  .session-chat-scroll[data-enter="switch"]
+  .session-transcript-content {
+  opacity: 1;
+}
+
+.session-transcript-skeleton {
+  animation: session-content-enter 120ms ease-out 120ms both;
+}
+.session-workspace-panel--content .workspace-viewer-body {
+  animation: session-content-enter 120ms ease-out;
+}
+@keyframes session-content-enter {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .session-transcript-loading,
+  .session-transcript-skeleton,
+  .session-chat-scroll[data-preparing],
+  .work-content-layout,
+  .agent-page-shell,
+  .agent-page-shell *,
+  .agent-page-shell *::before,
+  .agent-page-shell *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  
+  .session-chat-scroll[data-enter="switch"] .session-transcript-content {
+    filter: none;
+    opacity: 1;
+  }
+  .work-content-layout[data-conversation-switch="true"] {
+    filter: none;
+    opacity: 1;
+  }
+}

@@ -1,0 +1,27 @@
+.flow-bot-details { padding: 5px 15px 20px; color: var(--ink); overflow-wrap: anywhere; }
+.flow-bot-identity { display: flex; align-items: center; gap: 12px; padding: 12px 0 18px; }
+.flow-bot-facts { min-width: 0; flex: 1; }
+.flow-bot-identity h3 { margin: 0 0 4px; font-size: 18px; line-height: 1.3; }
+.flow-bot-model { color: var(--mute); font-size: 12px; }
+.flow-bot-model > span { margin-right: 4px; }
+.flow-bot-details section { border-top: 1px solid var(--line); padding: 15px 0; }
+.flow-bot-details h4 { margin: 0; font-size: 13px; font-weight: 650; }
+.flow-bot-details p, .flow-bot-skills { margin: 8px 0 0; font-size: 13px; line-height: 1.55; }
+.flow-bot-skills { list-style: disc; padding-inline-start: 18px; color: var(--mute); }
+.flow-bot-skills li + li { margin-top: 3px; }
+.flow-bot-instructions { white-space: pre-wrap; }
+.flow-bot-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.flow-bot-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 10px 0; padding: 9px 0; background: var(--fill); border-radius: var(--r-md); }
+.flow-bot-counts > div { display: flex; flex-direction: column-reverse; padding: 0 10px; gap: 2px; }
+.flow-bot-counts > div + div { border-inline-start: 1px solid var(--line); }
+.flow-bot-counts dt, .flow-bot-timers span { color: var(--mute); font-size: 12px; }
+.flow-bot-counts dd { margin: 0; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.flow-bot-items, .flow-bot-timers { list-style: none; padding: 0; margin: 5px 0 0; }
+.flow-bot-items button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 3px; text-align: start; color: inherit; background: transparent; border: 0; border-radius: var(--r-sm); cursor: pointer; }
+.flow-bot-items button:hover { background: var(--fill); }
+.flow-bot-items button > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flow-bot-timers li { display: grid; gap: 3px; padding: 6px 0; font-size: 13px; }
+.flow-bot-empty { color: var(--mute); }
+.flow-bot-schedule-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.flow-bot-schedule-heading b { min-width: 0; }
+.flow-bot-timers [role="alert"] { color: var(--bad); }

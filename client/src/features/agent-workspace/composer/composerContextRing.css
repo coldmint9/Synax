@@ -1,0 +1,103 @@
+.composer-context-ring__trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  cursor: default;
+  transition: background-color 120ms ease;
+}
+
+.composer-context-ring__trigger:hover,
+.composer-context-ring__trigger:focus-visible {
+  background: hsl(var(--foreground) / 0.06);
+}
+
+.composer-context-ring__trigger:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.composer-context-ring__track {
+  stroke: hsl(var(--foreground) / 0.16);
+}
+
+.composer-context-ring__value {
+  stroke: hsl(var(--accent-hsl));
+  transition: stroke-dashoffset 220ms ease;
+}
+
+.composer-context-ring__value[data-tone="warning"] {
+  stroke: var(--warning);
+}
+
+.composer-context-ring__value[data-tone="danger"] {
+  stroke: var(--danger);
+}
+
+
+.composer-context-ring__floating {
+  z-index: 1500;
+}
+
+.composer-context-ring__panel {
+  width: max-content;
+  min-width: 11rem;
+  max-width: calc(100vw - 16px);
+  padding: 0.75rem 0.8rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  background: hsl(var(--card));
+  color: hsl(var(--card-foreground));
+  box-shadow: 0 8px 24px rgb(var(--theme-shadow-rgb) / 0.18);
+  font-family: inherit;
+}
+
+.composer-context-ring__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 11px;
+  font-weight: 500;
+  color: hsl(var(--foreground) / 0.85);
+}
+
+.composer-context-ring__head-value {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 600;
+  color: hsl(var(--accent-hsl));
+}
+
+.composer-context-ring__total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.15rem;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--muted-foreground));
+}
+
+.composer-context-ring__time {
+  font-size: 9px;
+  color: hsl(var(--muted-foreground) / 0.6);
+}
+
+.composer-context-ring__note {
+  margin: 0.5rem 0 0;
+  font-size: 9px;
+  line-height: 1.35;
+  color: hsl(var(--muted-foreground) / 0.65);
+}
+
+.dark .composer-context-ring__trigger {
+  color: hsl(var(--muted-foreground));
+}

@@ -1,0 +1,15 @@
+
+@layer components {
+  .ui-popover-shell,
+  .ui-menu-items-shell,
+  .ui-select-options-shell {
+    overflow: visible !important;
+  }
+
+  .ui-popover,
+  .ui-menu-items,
+  .ui-select-options {
+    max-height: inherit;
+    overflow-y: auto;
+  }
+}

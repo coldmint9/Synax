@@ -1,0 +1,16 @@
+{
+  "protocolVersion": 1,
+  "sessionId": "s_min",
+  "input": {
+    "message": "hello"
+  },
+  "provider": {
+    "apiFormat": "openai",
+    "model": "fixture-model"
+  },
+  "policy": {
+    "workspaceRoot": "/workspace"
+  },
+  "context": {},
+  "persist": false
+}

@@ -1,0 +1,183 @@
+
+.session-context-picker {
+  max-height: min(36rem, calc(100dvh - 3rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.session-composer-mode-group {
+  margin-block: 0.375rem;
+  padding-block: 0.375rem;
+  border-block: 1px solid hsl(var(--border-hsl) / 0.45);
+}
+.session-composer-mode-toggle {
+  display: flex;
+  gap: 0.375rem;
+  padding: 0.25rem 0;
+}
+.session-composer-mode-option {
+  display: inline-flex;
+  gap: 0.375rem;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 2.25rem;
+  position: relative;
+  border: 1px solid hsl(var(--border-hsl) / 0.55);
+  border-radius: 0.75rem;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.session-composer-mode-option:hover:not([data-disabled="true"]) {
+  color: var(--foreground);
+  background: hsl(var(--foreground-hsl) / 0.045);
+}
+.session-composer-mode-option[data-checked] {
+  border-color: hsl(var(--muted-foreground) / 0.6);
+  background: hsl(var(--foreground-hsl) / 0.07);
+  color: var(--foreground);
+}
+.session-composer-mode-option:focus-visible {
+  border-color: var(--theme-focus);
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+.session-composer-mode-option[data-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (max-width: 360px) {
+  .session-composer-mode-option {
+    gap: 0.25rem;
+    font-size: 0.75rem;
+  }
+}
+.agent-composer-mode-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.1875rem;
+  color: hsl(var(--muted-foreground));
+}
+
+.agent-composer-mode-mark[data-pending="true"]::after {
+  content: "";
+  width: 0.1875rem;
+  height: 0.1875rem;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.7;
+}
+.session-composer-mode-hint {
+  margin: 0.125rem 0 0;
+  padding-inline: 0.125rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.6875rem;
+  line-height: 1.35;
+}
+
+
+.agent-session-action-row {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin: 0 0.25rem 0.375rem;
+  pointer-events: auto;
+}
+.agent-session-action-row:empty {
+  display: none;
+}
+.agent-session-action-row > .super-dag-trigger {
+  min-height: 32px;
+  background: var(--work-surface, var(--surface));
+}
+.agent-session-action-row > .super-dag-card {
+  flex-basis: 100%;
+}
+.super-dag-trigger:focus-visible {
+  
+  border-color: var(--theme-focus);
+  background: var(--surface-secondary);
+  color: var(--foreground);
+}
+.agent-composer-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  min-width: 0;
+  margin: 0 0 0.5rem;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid hsl(var(--border-hsl) / 0.65);
+  border-radius: 0.5rem;
+  background: hsl(var(--card));
+  color: var(--foreground);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  pointer-events: auto;
+}
+.agent-composer-notice > svg {
+  flex-shrink: 0;
+  margin-top: 0.09375rem;
+  color: hsl(var(--destructive));
+}
+.agent-composer-notice > span {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.agent-composer-notice__dismiss {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: -0.1875rem -0.25rem -0.1875rem auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+}
+.agent-composer-notice__dismiss:hover {
+  background: hsl(var(--foreground) / 0.08);
+  color: var(--foreground);
+}
+.agent-composer-notice__dismiss:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .session-composer-mode-option {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .super-dag-trigger:focus-visible {
+    border-color: Highlight;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .session-composer-mode-option[data-checked] {
+    border-color: Highlight;
+    color: Highlight;
+  }
+  .agent-composer-notice {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .agent-composer-mode-mark,
+  .agent-composer-notice > svg,
+  .agent-composer-notice__dismiss {
+    color: CanvasText;
+  }
+}

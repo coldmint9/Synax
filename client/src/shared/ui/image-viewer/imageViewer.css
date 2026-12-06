@@ -1,0 +1,12 @@
+
+.image-viewer-image {
+  display: block;
+  flex: 0 0 auto;
+  max-width: none;
+  max-height: none;
+  border-radius: 6px;
+  box-shadow: 0 24px 70px rgb(0 0 0 / 0.55);
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}

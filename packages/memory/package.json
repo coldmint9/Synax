@@ -1,0 +1,13 @@
+{
+  "name": "@synax/memory",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Independent project-memory package: storage, indexing, ranking. No kernel dependencies.",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

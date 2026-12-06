@@ -1,0 +1,419 @@
+import { scrollToVirtualEntry, virtualOffsetReader } from "./TimelineVirtualWindow";
+import { memo, useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useShallow } from "zustand/react/shallow";
+import { useLocale } from "../../shared/hooks/useLocale";
+import { createFrameCoalescer, listen, observeResize } from "../../shared/core/dom";
+import {
+  buildConversationTimeline,
+  sessionEntryDomId,
+  type ConversationTimelineEntry,
+} from "./buildConversationTimeline";
+import type { InterleavedTurn } from "./buildInterleavedTurns";
+import { useAgentSessionStore } from "./state/agentSessionStore";
+
+interface Props {
+  scrollRootRef: React.RefObject<HTMLElement | null>;
+}
+
+
+
+
+
+
+const RIPPLE_WIDTHS = [21, 20, 14, 10];
+const RESTING_WIDTH = 5;
+
+
+const PROBE_RATIO = 0.35;
+
+
+
+
+
+
+
+
+
+export function resolveActiveEntryIndex(
+  offsets: number[],
+  scrollTop: number,
+  clientHeight: number,
+  maxScroll: number,
+): number {
+  if (offsets.length === 0) return -1;
+  if (scrollTop <= 2) return 0;
+  if (maxScroll - scrollTop <= 2) return offsets.length - 1;
+
+  const probe = scrollTop + clientHeight * PROBE_RATIO;
+  let lo = 0;
+  let hi = offsets.length - 1;
+  let chosen = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (offsets[mid] <= probe) {
+      chosen = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return chosen;
+}
+
+function scrollToEntry(scrollRoot: HTMLElement | null, entryId: string) {
+  if (scrollRoot && scrollToVirtualEntry(scrollRoot, entryId)) return;
+  
+  const target = scrollRoot?.querySelector(`#${CSS.escape(sessionEntryDomId(entryId))}`);
+  if (!(target instanceof HTMLElement)) return;
+
+  const reservedHeight = target.getBoundingClientRect().height;
+  target.scrollIntoView({ behavior: "smooth", block: "center" });
+
+  window.setTimeout(() => {
+    if (Math.abs(target.getBoundingClientRect().height - reservedHeight) <= 1)
+      return;
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, 140);
+}
+
+
+function firstTurnText(turn: InterleavedTurn): string {
+  const text = turn.blocks.find(
+    (block) => block.type === "text" && block.content.trim(),
+  );
+  if (text && text.type === "text") return text.content;
+  const thinking = turn.blocks.find(
+    (block) => block.type === "thinking" && block.content.trim(),
+  );
+  if (thinking && thinking.type === "thinking") return thinking.content;
+  return "";
+}
+
+
+function lastTurnText(turn: InterleavedTurn): string {
+  for (let index = turn.blocks.length - 1; index >= 0; index -= 1) {
+    const block = turn.blocks[index];
+    if (block.type === "text" && block.content.trim()) return block.content;
+  }
+  return firstTurnText(turn);
+}
+
+
+export interface RailTurn {
+  
+  id: string;
+  members: ConversationTimelineEntry[];
+}
+
+
+
+
+
+
+
+export function groupTimelineIntoTurns(
+  entries: ConversationTimelineEntry[],
+): RailTurn[] {
+  const turns: RailTurn[] = [];
+  for (const entry of entries) {
+    if (entry.kind === "user" || turns.length === 0) {
+      turns.push({ id: entry.id, members: [entry] });
+      continue;
+    }
+    turns[turns.length - 1].members.push(entry);
+  }
+  return turns;
+}
+
+
+
+
+
+
+function stripLabelStem(title: string, raw: string): string {
+  const stem = title.replace(/…$/, "");
+  let trimmed = raw.startsWith(stem)
+    ? raw.slice(stem.length).trim()
+    : raw.trim();
+  
+  if (title.endsWith("…"))
+    trimmed = trimmed.replace(/^[，,。.；;：:、\s]+/, "");
+  return trimmed;
+}
+
+
+export function turnPreview(
+  turn: RailTurn,
+  emptyLabel = "(无内容)",
+): { title: string; body: string } {
+  const head = turn.members[0];
+  const title = head.label || emptyLabel;
+  const answers = turn.members
+    .filter((member) => member.kind !== "user")
+    .map((member) => {
+      if (member.kind === "agent") return lastTurnText(member.turn);
+      if (member.kind === "work_log")
+        return member.turns.map(lastTurnText).find((text) => text.trim()) ?? "";
+      return "";
+    })
+    .filter((text) => text.trim());
+
+  const raw =
+    answers[answers.length - 1] ?? (head.kind === "user" ? head.content : "");
+  return { title, body: stripLabelStem(title, raw) };
+}
+
+export const SessionNavigationPanel = memo(function SessionNavigationPanel({
+  scrollRootRef,
+}: Props) {
+  const { t } = useLocale();
+  const {
+    selectedSessionId,
+    session,
+    runs,
+    steps,
+    messages,
+    toolCalls,
+    childSessions,
+    historyWindow,
+    timelineMessages,
+    timelineRuns,
+    timelineSteps,
+    timelineToolCalls,
+    timelineIndexLoaded,
+    loadHistoryUntil,
+  } = useAgentSessionStore(
+    useShallow((state) => ({
+      selectedSessionId: state.selectedSessionId,
+      session: state.selectedSessionId
+        ? state.sessions.find((item) => item.id === state.selectedSessionId)
+        : undefined,
+      runs: state.runs,
+      steps: state.steps,
+      messages: state.messages,
+      toolCalls: state.toolCalls,
+      childSessions: state.selectedSessionId
+        ? state.childSessions[state.selectedSessionId]
+        : undefined,
+      historyWindow: state.selectedSessionId
+        ? state.sessionDetailCache[state.selectedSessionId]?.historyWindow
+        : undefined,
+      timelineMessages: state.selectedSessionId
+        ? state.sessionDetailCache[state.selectedSessionId]?.timelineMessages
+        : undefined,
+      timelineRuns: state.selectedSessionId
+        ? state.sessionDetailCache[state.selectedSessionId]?.timelineRuns
+        : undefined,
+      timelineSteps: state.selectedSessionId
+        ? state.sessionDetailCache[state.selectedSessionId]?.timelineSteps
+        : undefined,
+      timelineToolCalls: state.selectedSessionId
+        ? state.sessionDetailCache[state.selectedSessionId]?.timelineToolCalls
+        : undefined,
+      timelineIndexLoaded: state.selectedSessionId
+        ? state.sessionDetailCache[state.selectedSessionId]?.timelineIndexLoaded
+        : undefined,
+      loadHistoryUntil: state.loadHistoryUntil,
+    })),
+  );
+
+  
+  const indexReady = Boolean(timelineIndexLoaded || !historyWindow?.hasEarlier);
+  const timelineRunsSource = indexReady ? (timelineRuns ?? runs) : runs;
+  const timelineStepsSource = indexReady ? (timelineSteps ?? steps) : steps;
+  const timelineMessagesSource = indexReady ? (timelineMessages ?? messages) : messages;
+  const timelineToolCallsSource = indexReady ? (timelineToolCalls ?? toolCalls) : toolCalls;
+
+  const entries = useMemo(
+    () =>
+      buildConversationTimeline(
+        timelineRunsSource,
+        timelineStepsSource,
+        timelineMessagesSource,
+        timelineToolCallsSource,
+        childSessions,
+        {
+          session,
+          includeInitialPrompt: indexReady || !historyWindow?.hasEarlier,
+        },
+      ),
+    [
+      timelineRunsSource,
+      timelineStepsSource,
+      timelineMessagesSource,
+      timelineToolCallsSource,
+      childSessions,
+      session,
+      historyWindow?.hasEarlier,
+      indexReady,
+    ],
+  );
+  const turns = useMemo(() => groupTimelineIntoTurns(entries), [entries]);
+
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const [railHovered, setRailHovered] = useState(false);
+  
+  
+  const lastSessionId = useRef(selectedSessionId);
+  if (lastSessionId.current !== selectedSessionId) {
+    lastSessionId.current = selectedSessionId;
+    setActiveId(null);
+    setHoverIndex(null);
+  }
+
+  
+
+
+
+
+
+  const attachRail = useCallback((node: HTMLElement | null) => {
+    if (!node) return undefined;
+    const root = scrollRootRef.current;
+    if (!root) {
+      setActiveId(null);
+      return undefined;
+    }
+
+    
+    let ids: string[] = [];
+    let offsets: number[] = [];
+    const measureOffsets = () => {
+      const readOffset = virtualOffsetReader(root);
+      let origin: number | undefined;
+      ids = [];
+      offsets = [];
+      for (const turn of turns) {
+        let top = readOffset?.(turn.id);
+        if (top === undefined) {
+          const element = root.querySelector(`#${CSS.escape(sessionEntryDomId(turn.id))}`);
+          if (!(element instanceof HTMLElement)) continue;
+          origin ??= root.scrollTop - root.getBoundingClientRect().top;
+          top = element.getBoundingClientRect().top + origin;
+        }
+        ids.push(turn.id);
+        offsets.push(top);
+      }
+    };
+
+    const update = () => {
+      if (offsets.length === 0) return;
+
+      const chosen = resolveActiveEntryIndex(
+        offsets,
+        root.scrollTop,
+        root.clientHeight,
+        root.scrollHeight - root.clientHeight,
+      );
+      if (chosen >= 0) setActiveId(ids[chosen]);
+    };
+
+    const frames = createFrameCoalescer(update);
+    
+    
+    
+    const layout = createFrameCoalescer(() => {
+      measureOffsets();
+      update();
+    });
+    const onScroll = () => frames.schedule();
+    const onLayoutChange = () => layout.schedule();
+
+    layout.schedule();
+    const stopScroll = listen(root, "scroll", onScroll, { passive: true });
+    const stopResize = observeResize(root.firstElementChild, onLayoutChange);
+
+    return () => {
+      frames.cancel();
+      layout.cancel();
+      stopScroll?.();
+      stopResize?.();
+    };
+  }, [turns, scrollRootRef, selectedSessionId]);
+
+  const jump = useCallback(
+    async (entryId: string) => {
+      try {
+        if (indexReady && !await loadHistoryUntil(entryId)) return;
+      } catch {
+        return;
+      }
+      const scroll = () => {
+        if (useAgentSessionStore.getState().selectedSessionId === selectedSessionId)
+          scrollToEntry(scrollRootRef.current, entryId);
+      };
+      scroll();
+      window.requestAnimationFrame(scroll);
+    },
+    [indexReady, loadHistoryUntil, scrollRootRef, selectedSessionId],
+  );
+
+  if (turns.length === 0) return null;
+
+  const hoveredTurn = hoverIndex === null ? null : turns[hoverIndex];
+  const preview = hoveredTurn
+    ? turnPreview(hoveredTurn, t("sessionNavEmpty"))
+    : null;
+
+  return (
+    <nav
+      ref={attachRail}
+      className="session-nav-float"
+      style={{ "--session-nav-turns": turns.length } as CSSProperties}
+      aria-label={t("sessionNavTitle")}
+      data-hovered={railHovered ? "true" : undefined}
+      onMouseEnter={() => setRailHovered(true)}
+      onMouseLeave={() => {
+        setRailHovered(false);
+        setHoverIndex(null);
+      }}
+    >
+      <div
+        className="session-nav-float-rail"
+        onMouseLeave={() => setHoverIndex(null)}
+      >
+        {preview ? (
+          <div className="session-nav-preview" role="tooltip">
+            <div className="session-nav-preview-title">{preview.title}</div>
+            {preview.body ? (
+              <div className="session-nav-preview-body">{preview.body}</div>
+            ) : null}
+          </div>
+        ) : null}
+
+        <ol className="session-nav-float-list">
+          {turns.map((turn, index) => {
+            const distance =
+              hoverIndex === null ? null : Math.abs(index - hoverIndex);
+            const width =
+              distance === null
+                ? RESTING_WIDTH
+                : (RIPPLE_WIDTHS[distance] ?? RESTING_WIDTH);
+
+            return (
+              <li key={turn.id} className="session-nav-float-item">
+                <button
+                  type="button"
+                  onClick={() => jump(turn.id)}
+                  onMouseEnter={() => setHoverIndex(index)}
+                  onFocus={() => setHoverIndex(index)}
+                  aria-label={t("sessionNavJumpTo", {
+                    index: index + 1,
+                    label: turn.members[0].label || t("sessionNavEmpty"),
+                  })}
+                  aria-current={activeId === turn.id ? "true" : undefined}
+                  className="session-nav-float-mark"
+                  data-active={activeId === turn.id ? "true" : undefined}
+                  data-hovered={hoverIndex === index ? "true" : undefined}
+                >
+                  <span className="session-nav-float-tick" style={{ width }} />
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </nav>
+  );
+});

@@ -1,0 +1,165 @@
+
+.zoom-viewer-root {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+
+.zoom-viewer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(8 10 14 / 0.88);
+  backdrop-filter: blur(3px);
+}
+
+.zoom-viewer-panel {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  color: rgb(255 255 255 / 0.92);
+  outline: none;
+}
+
+.zoom-viewer-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  background: rgb(8 10 14 / 0.72);
+}
+
+.zoom-viewer-title {
+  min-width: 0;
+  overflow: hidden;
+  color: rgb(255 255 255 / 0.76);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zoom-viewer-stage {
+  display: flex;
+  flex: 1;
+  align-items: safe center;
+  justify-content: safe center;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+}
+
+.zoom-viewer-stage[data-zoomed] {
+  cursor: grab;
+}
+
+.zoom-viewer-panel[data-dragging] .zoom-viewer-stage {
+  cursor: grabbing;
+}
+
+
+.zoom-controls {
+  --zoom-control-fg: inherit;
+  --zoom-control-hover-bg: rgb(255 255 255 / 0.12);
+  --zoom-control-hover-fg: #fff;
+  --zoom-control-ring: rgb(255 255 255 / 0.55);
+  --zoom-control-value-bg: rgb(255 255 255 / 0.06);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.zoom-controls--overlay {
+  margin-left: auto;
+}
+
+.zoom-controls--inline {
+  --zoom-control-fg: var(--ui-subtle);
+  --zoom-control-hover-bg: color-mix(in srgb, var(--ui-text) 10%, transparent);
+  --zoom-control-hover-fg: var(--ui-text);
+  --zoom-control-ring: var(--ui-accent);
+  --zoom-control-value-bg: transparent;
+  gap: 0;
+}
+
+.zoom-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--zoom-control-fg);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.zoom-controls--inline .zoom-control {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+}
+
+.zoom-control:is(:hover, :focus-visible) {
+  background: var(--zoom-control-hover-bg);
+  color: var(--zoom-control-hover-fg);
+}
+
+.zoom-control:focus-visible {
+  outline: 2px solid var(--zoom-control-ring);
+  outline-offset: 1px;
+}
+
+.zoom-control:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: transparent;
+}
+
+.zoom-control--value {
+  width: auto;
+  min-width: 54px;
+  padding: 0 6px;
+  background: var(--zoom-control-value-bg);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.zoom-controls--inline .zoom-control--value {
+  min-width: 44px;
+}
+
+.zoom-control--value:is(:hover, :focus-visible) {
+  background: var(--zoom-control-hover-bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zoom-control {
+    transition: none;
+  }
+}
+
+
+.electron-macos .zoom-viewer-toolbar {
+  
+  min-height: 48px;
+  padding-left: 88px;
+  -webkit-app-region: drag;
+}
+
+.electron-macos .zoom-controls {
+  -webkit-app-region: no-drag;
+}
+
+
+.electron-windows :is(.zoom-viewer-backdrop, .zoom-viewer-panel) {
+  top: var(--window-toolbar-height);
+}

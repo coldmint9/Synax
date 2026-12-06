@@ -1,0 +1,4 @@
+{
+  "code": "PROTOCOL_VERSION_MISMATCH",
+  "message": "protocolVersion 2 is not supported; this sidecar speaks 1"
+}

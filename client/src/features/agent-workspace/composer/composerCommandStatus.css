@@ -1,0 +1,81 @@
+.composer-command-status {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.875rem;
+  margin-bottom: 0.375rem;
+  padding: 0 0.5rem;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border-hsl));
+  border-radius: 0.5rem;
+  background: hsl(var(--muted) / 0.6);
+  color: var(--foreground);
+  font-size: 0.6875rem;
+  white-space: nowrap;
+}
+
+.composer-command-status[data-tone="run"],
+.composer-command-status[data-tone="done"] {
+  border-color: hsl(var(--primary) / 0.28);
+  background: hsl(var(--primary) / 0.08);
+}
+
+.composer-command-status[data-tone="error"] {
+  border-color: hsl(var(--destructive) / 0.3);
+  background: hsl(var(--destructive) / 0.08);
+  color: var(--danger);
+}
+
+.composer-command-status__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.composer-command-status__action,
+.composer-command-status__close {
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.composer-command-status__action {
+  margin-left: auto;
+  padding: 0.125rem 0.25rem;
+  color: hsl(var(--primary));
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.composer-command-status__action:hover {
+  background: hsl(var(--primary) / 0.1);
+}
+
+.composer-command-status__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-left: auto;
+  padding: 0;
+  color: hsl(var(--muted-foreground));
+}
+
+.composer-command-status__action + .composer-command-status__close {
+  margin-left: 0;
+}
+
+.composer-command-status__close:hover {
+  background: hsl(var(--foreground) / 0.08);
+  color: var(--foreground);
+}
+
+.composer-command-status__action:focus-visible,
+.composer-command-status__close:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}

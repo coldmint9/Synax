@@ -1,0 +1,20 @@
+
+:where(
+  :focus,
+  :focus-visible,
+  :focus-within,
+  [data-focused="true"],
+  [data-focus-within="true"],
+  [data-focus-visible="true"],
+  [data-focus-visible="true"] *
+) {
+  &,
+  &::before,
+  &::after {
+    outline: none !important;
+    outline-offset: 0 !important;
+    --tw-ring-shadow: 0 0 #0000 !important;
+    --tw-ring-offset-shadow: 0 0 #0000 !important;
+    --tw-inset-ring-shadow: 0 0 #0000 !important;
+  }
+}

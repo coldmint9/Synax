@@ -1,0 +1,30 @@
+.thinking-state-mark {
+  display: inline-block;
+  flex: 0 0 auto;
+  vertical-align: middle;
+  line-height: 0;
+  color: var(--accent);
+  overflow: visible;
+  pointer-events: none;
+  contain: layout style;
+}
+
+.thinking-state-mark[data-state="error"] {
+  color: var(--muted-foreground);
+}
+
+.thinking-state-mark[data-state="done"] {
+  color: var(--success);
+}
+
+.thinking-state-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.thinking-state-mark[data-intermittent] circle {
+  transform-box: fill-box;
+  transform-origin: center;
+}

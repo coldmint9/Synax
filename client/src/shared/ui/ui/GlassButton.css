@@ -1,0 +1,63 @@
+
+@layer components {
+  .glass-button-surface[data-glass-state] {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: fit-content;
+    height: fit-content;
+    min-width: 0;
+    align-self: auto;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+  }
+
+  .glass-button.ui-button {
+    flex-grow: 1;
+  }
+}
+
+.glass-button-surface[data-glass-state] {
+  --glass-blur: 8px;
+  border-radius: var(--theme-radius-lg);
+}
+
+.glass-button-surface[data-glass-state].liquid-glass-surface--strong {
+  --glass-blur: 10px;
+}
+
+.glass-button-surface--primary[data-glass-state] {
+  --glass-border: color-mix(in srgb, var(--theme-accent) 32%, transparent);
+}
+
+.glass-button-surface--danger[data-glass-state],
+.glass-button-surface--danger-soft[data-glass-state] {
+  --glass-border: color-mix(in srgb, var(--theme-danger) 28%, transparent);
+}
+
+
+.glass-button-surface > .liquid-glass-backdrop {
+  --ui-shadow-floating: 0 0 0 0 transparent;
+}
+
+
+.glass-button-surface > .liquid-glass-content {
+  border-radius: inherit;
+}
+
+
+.glass-button.ui-button {
+  border-color: transparent;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--theme-text);
+  box-shadow: none;
+}
+
+.glass-button--danger.ui-button,
+.glass-button--danger-soft.ui-button {
+  color: var(--theme-danger);
+}

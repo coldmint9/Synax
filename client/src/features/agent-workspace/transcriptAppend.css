@@ -1,0 +1,13 @@
+
+.session-entry-appended {
+  animation: session-entry-append 200ms ease-out;
+}
+@keyframes session-entry-append {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .session-entry-appended {
+    animation: none;
+  }
+}

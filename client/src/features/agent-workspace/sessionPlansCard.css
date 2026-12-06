@@ -1,0 +1,64 @@
+.ws-plan-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ws-plan-row {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 6px 9px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ws-plan-row:hover,
+.ws-plan-row:focus-visible {
+  background: hsl(var(--secondary) / 0.45);
+}
+
+.ws-plan-revision {
+  flex: 0 0 auto;
+  padding-top: 1px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: hsl(var(--muted-foreground));
+}
+
+.ws-plan-body {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ws-plan-title {
+  overflow: hidden;
+  font-size: 11px;
+  color: hsl(var(--foreground-hsl));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws-plan-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  color: hsl(var(--muted-foreground) / 0.85);
+}
+
+.ws-plan-current {
+  width: 4px;
+  height: 4px;
+  flex: 0 0 auto;
+  border-radius: 9999px;
+  background: hsl(var(--primary));
+}

@@ -1,0 +1,85 @@
+
+.synax-wordmark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  color: hsl(var(--primary));
+  font-size: clamp(5px, 2.3cqi, 9px);
+}
+.synax-ascii-stage {
+  display: grid;
+  place-items: center;
+  inline-size: 74ch;
+  block-size: 10.4em;
+  font-family: "Synax Liberation Mono", monospace;
+}
+.synax-ascii-frame {
+  --synax-glow-opacity: .28;
+  position: relative;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: pre;
+  text-shadow: 0 0 .5em hsl(var(--primary) / .18);
+  user-select: none;
+}
+.synax-ascii-frame::before {
+  content: attr(data-ascii-art);
+  position: absolute;
+  inset: 0;
+  color: transparent;
+  text-shadow: 0 0 .8em hsl(var(--primary) / .65), 0 0 2.4em hsl(var(--primary) / .4);
+  opacity: var(--synax-glow-opacity);
+  pointer-events: none;
+}
+.synax-wordmark--compact { font-size: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .synax-ascii-frame::before { opacity: .28; }
+}
+.session-welcome { width: 100%; container-type: inline-size; text-align: center; padding-block: 8px; }
+.session-welcome .synax-wordmark { margin: 0 auto 24px; }
+.session-welcome-title { margin: 0; color: var(--ui-text); font-family: inherit; font-size: clamp(23px, 4.2cqi, 30px); font-weight: 450; letter-spacing: -.035em; line-height: 1.4; text-wrap: balance; }
+.session-list-empty { container-type: inline-size; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px 14px; text-align: center; color: var(--ui-subtle); }
+.session-list-empty-label { max-width: 12rem; font-size: 12px; line-height: 1.75; text-wrap: balance; }
+.agent-session-composer--centered { overflow-y: auto; justify-content: safe center; }
+.agent-session-composer--centered .session-welcome-layout { gap: 28px; margin-block: auto; }
+@media (max-height: 620px) { .session-welcome .synax-wordmark { margin-bottom: 14px; } .agent-session-composer--centered .session-welcome-layout { gap: 18px; } }
+
+
+[data-welcome-typewriter] [data-typewriter-char] { position: relative; }
+[data-welcome-typewriter][data-typing="true"] [data-typewriter-char] { opacity: 0; }
+[data-welcome-typewriter][data-typing="true"] [data-caret="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: -.12em;
+  top: .12em;
+  width: 1px;
+  height: .95em;
+  background: currentColor;
+  animation: welcome-caret 900ms step-end infinite;
+}
+@keyframes welcome-caret { 0%, 100% { opacity: .6; } 50% { opacity: 0; } }
+.welcome-editor { position: relative; width: 100%; min-width: 0; }
+.welcome-editor > textarea { display: block; }
+.welcome-editor-hint {
+  position: absolute;
+  inset: 0;
+  padding-inline: .25rem;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5rem;
+  color: hsl(var(--muted-foreground) / .45);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-welcome-typewriter][data-typing="true"] [data-typewriter-char] { opacity: 1 !important; }
+  [data-welcome-typewriter] [data-caret="true"]::after { display: none; }
+}

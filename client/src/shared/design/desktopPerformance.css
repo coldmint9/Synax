@@ -1,0 +1,89 @@
+
+html.electron,
+html.electron *,
+html.electron *::before,
+html.electron *::after,
+html.electron *::backdrop {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  scroll-behavior: auto !important;
+}
+
+html.electron {
+  --glass-surface: hsl(var(--card));
+  --glass-filter: none;
+  --agent-glass-bg: hsl(var(--card));
+}
+
+.electron
+  :is(body, .app-viewport, .workbench-shell, .settings-scroll-viewport) {
+  background: var(--background);
+}
+
+.electron
+  :is(
+    .agent-dock-shell:not(.agent-session-composer-shell),
+    .agent-dock-preview-pill,
+    .session-nav-preview,
+    .settings-section__body,
+    .ui-dialog-panel,
+    .popover
+  ) {
+  background: hsl(var(--card)) !important;
+  background-image: none !important;
+}
+
+html.electron :is(
+  .agent-session-composer-shell.agent-dock-shell,
+  .agent-dock-composer-chip:not(.agent-dock-composer-action),
+  .button--tertiary:not(.agent-dock-composer-action),
+  .session-file-island-pill, .ws-branch-popover, .git-workspace-popover
+) {
+  background: var(--surface) !important;
+}
+
+
+html[data-runtime-motion="paused"] *,
+html[data-runtime-motion="paused"] *::before,
+html[data-runtime-motion="paused"] *::after {
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
+
+html[data-runtime-motion="paused"] [data-motion-keep] {
+  animation-play-state: running !important;
+}
+
+
+html[data-runtime-motion="paused"]
+  :is(
+    [data-line-stream="true"] .session-line[data-line-landed],
+    [data-line-stream="true"] .session-markdown-open > *,
+    [data-line-stream="true"] .agent-conversation-copy > .markdown-stream-tail,
+    .session-flow-append .session-flow-entry,
+    .session-process-row[data-row-appended]
+  ) {
+  animation-play-state: running !important;
+}
+
+
+:is(.bui-activity-brief, .bui-thinking-banner-text, .bui-thinking-label,
+    .bui-thinking[data-live="true"][data-variant="coding"] > .bui-thinking-trigger) {
+  animation: none !important;
+  background-image: none !important;
+  color: var(--foreground) !important;
+}
+
+
+@media (min-resolution: 2dppx), (min-width: 2400px) {
+  :is(
+    .session-activity-group[data-live] .session-process-line-track,
+    .status-indicator[data-active="true"] .status-indicator__label,
+    .status-indicator.session-thinking-status[data-active="true"] .status-indicator__label
+  ) {
+    animation: none !important;
+    background-image: none !important;
+    color: inherit !important;
+  }
+}

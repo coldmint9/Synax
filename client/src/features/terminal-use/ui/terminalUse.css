@@ -1,0 +1,228 @@
+
+.tu-card,
+.tu-line {
+  --tu-bg: var(--surface-1, #14161a);
+  --tu-line: var(--border-subtle, rgba(255, 255, 255, 0.1));
+  --tu-text: var(--text-primary, #e6e8ec);
+  --tu-dim: var(--text-secondary, #98a0ad);
+  --tu-accent: var(--accent, #4c8dff);
+  --tu-warn: var(--warning, #e0a13a);
+}
+
+.tu-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--tu-line);
+  border-radius: 10px;
+  background: var(--tu-bg);
+  color: var(--tu-text);
+  font-size: 12px;
+}
+
+.tu-card[data-state="exited"],
+.tu-card[data-state="unconfirmed"] {
+  opacity: 0.75;
+}
+
+.tu-hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tu-title {
+  font-weight: 600;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tu-pill {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--tu-line);
+  color: var(--tu-dim);
+  white-space: nowrap;
+}
+
+.tu-pill[data-lease="human"] {
+  border-color: var(--tu-warn);
+  color: var(--tu-warn);
+}
+
+.tu-pill[data-lease="agent"] {
+  border-color: var(--tu-accent);
+  color: var(--tu-accent);
+}
+
+.tu-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--tu-dim);
+}
+
+.tu-need {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tu-warn) 18%, transparent);
+  color: var(--tu-warn);
+}
+
+.tu-cmd {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  color: var(--tu-dim);
+  min-width: 0;
+}
+
+.tu-cmd code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+}
+
+.tu-cmd [data-k="ok"] {
+  color: var(--success, #46b380);
+}
+
+.tu-cmd [data-k="failed"] {
+  color: var(--danger, #e05a5a);
+}
+
+.tu-tail {
+  margin: 0;
+  padding: 6px 8px;
+  max-height: 66px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--tu-dim);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.tu-error {
+  margin: 0;
+  color: var(--danger, #e05a5a);
+}
+
+.tu-ft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tu-secret {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tu-secret-label {
+  color: var(--tu-dim);
+  white-space: nowrap;
+}
+
+.tu-secret-input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--tu-line);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--tu-text);
+  font: inherit;
+}
+
+.tu-secret-input:focus-visible {
+  outline: 2px solid var(--tu-accent);
+  outline-offset: 1px;
+}
+
+.tu-secret-submit {
+  padding: 4px 10px;
+  border: 1px solid var(--tu-accent);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tu-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tu-secret-submit:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tu-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--tu-text);
+  font-size: 12px;
+}
+
+.tu-line-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tu-line-main:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.tu-line-prompt {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  color: var(--tu-accent);
+}
+
+.tu-line-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tu-line-meta {
+  color: var(--tu-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tu-line-open {
+  border: 0;
+  background: transparent;
+  color: var(--tu-dim);
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font: inherit;
+}
+
+.tu-line-open:hover {
+  color: var(--tu-text);
+  background: rgba(255, 255, 255, 0.06);
+}

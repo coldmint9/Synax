@@ -1,0 +1,48 @@
+
+.workspace-directory-tree-panel { padding: 5px 6px; }
+.workspace-directory-tree-level { list-style: none; margin: 0; padding: 0; }
+.workspace-directory-tree-row {
+  display: flex; width: 100%; min-height: 29px; align-items: center; gap: 7px;
+  padding-right: 8px; border-radius: 6px; color: var(--foreground);
+  font-size: 12px; line-height: 18px; text-align: left;
+}
+.workspace-directory-tree-row > svg { flex: 0 0 auto; color: hsl(var(--muted-foreground)); }
+.workspace-directory-tree-row > span { min-width: 0; }
+.workspace-directory-tree-row > .workspace-git-count-badges { margin-left: auto; }
+.workspace-directory-tree-row:hover:not(:disabled) { background: hsl(var(--secondary) / 0.58); }
+.workspace-directory-tree-row:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
+.workspace-directory-tree-row--root { min-height: 32px; font-size: 13px; font-weight: 650; }
+.workspace-directory-tree-row[data-ignored="true"], .workspace-directory-tree-row:disabled { color: hsl(var(--muted-foreground)); }
+.workspace-directory-tree-chevron { transition: rotate 120ms ease; }
+.workspace-directory-tree-chevron--expanded { rotate: 90deg; }
+.workspace-directory-tree-status { display: flex; gap: 6px; align-items: center; min-height: 28px; color: hsl(var(--muted-foreground)); font-size: 11px; }
+.workspace-directory-tree-error { display: flex; gap: 6px; align-items: center; margin: 4px 8px; color: var(--danger); font-size: 11px; }
+
+
+.workspace-directory-tree-node[data-change="modified"],
+.workspace-directory-tree-node[data-change="renamed"],
+.workspace-directory-tree-node[data-change="unknown"] { --tree-change-tone: var(--theme-warning); }
+.workspace-directory-tree-node[data-change="added"],
+.workspace-directory-tree-node[data-change="untracked"] { --tree-change-tone: var(--theme-success); }
+.workspace-directory-tree-node[data-change="deleted"] { --tree-change-tone: var(--theme-danger); }
+.workspace-directory-tree-node[data-change] > .workspace-directory-tree-row {
+  background: color-mix(in srgb, var(--tree-change-tone, var(--theme-warning)) 8%, transparent);
+}
+.workspace-directory-tree-node[data-change] > .workspace-directory-tree-row:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--tree-change-tone, var(--theme-warning)) 14%, transparent);
+}
+.workspace-directory-tree-name[data-change] {
+  color: color-mix(in srgb, var(--tree-change-tone, var(--theme-warning)) 78%, var(--foreground));
+  font-weight: 600;
+}
+.workspace-directory-tree-name[data-change="deleted"] { text-decoration: line-through; }
+
+.workspace-directory-tree-rename {
+  flex: 1; min-width: 0; height: 22px; padding: 0 4px;
+  border: 1px solid hsl(var(--ring) / 0.6); border-radius: 4px;
+  background: hsl(var(--background)); color: var(--foreground);
+  font: inherit; outline: none;
+}
+.workspace-directory-tree-rename:focus { border-color: hsl(var(--ring)); }
+.workspace-directory-tree-rename-error { margin: 2px 8px 4px; }
+@media (prefers-reduced-motion: reduce) { .workspace-directory-tree-chevron { transition: none; } }

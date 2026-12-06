@@ -1,0 +1,53 @@
+{
+  "revision": 1,
+  "tools": [
+    {
+      "name": "terminal_open",
+      "summary": "打开 SSH、容器、本地 shell 或交互程序的长会话终端。"
+    },
+    {
+      "name": "terminal_list",
+      "summary": "列出当前会话可见的终端会话。",
+      "readOnly": true
+    },
+    {
+      "name": "terminal_info",
+      "summary": "读取一个终端会话的状态、能力与最近命令。",
+      "readOnly": true
+    },
+    {
+      "name": "terminal_read",
+      "summary": "按游标增量读取终端输出。",
+      "readOnly": true
+    },
+    {
+      "name": "terminal_write",
+      "summary": "向终端写入按键或文本，可引用凭据槽。"
+    },
+    {
+      "name": "terminal_run",
+      "summary": "在终端执行一条命令并收割输出与退出证据。"
+    },
+    {
+      "name": "terminal_wait",
+      "summary": "有界等待终端空闲、匹配输出或退出。",
+      "readOnly": true
+    },
+    {
+      "name": "terminal_resize",
+      "summary": "调整终端列数与行数。"
+    },
+    {
+      "name": "terminal_interrupt",
+      "summary": "向终端发送中断（Ctrl+C）。"
+    },
+    {
+      "name": "terminal_close",
+      "summary": "关闭终端会话并清理凭据槽。"
+    },
+    {
+      "name": "terminal_secret_bind",
+      "summary": "请用户在加密表单中输入凭据，返回只含句柄的凭据槽。"
+    }
+  ]
+}

@@ -1,0 +1,270 @@
+
+:root {
+  
+  
+  --font-interface: "Inter Variable", "Noto Sans SC Variable",
+    -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+
+  
+  --theme-canvas: #ffffff;
+  --theme-surface: #ffffff;
+  --theme-surface-secondary: #f5f5f5;
+  --theme-text: #242932;
+  --theme-text-muted: #626a76;
+  --theme-text-subtle: #8f96a1;
+  --theme-border: #e5e5e5;
+  --theme-border-strong: #cfcfcf;
+  --theme-accent: #296fcb;
+  --theme-accent-foreground: #ffffff;
+  --theme-accent-soft: #e3ecf8;
+  --theme-success: #00a240;
+  --theme-warning: #e25507;
+  --theme-danger: #e02e2a;
+  --theme-info: #0169cc;
+  --theme-input: #ffffff;
+  --theme-input-foreground: #242932;
+  --theme-selection: #d0dff4;
+  --theme-focus: #20579e;
+  --theme-tooltip: #272c34;
+  --theme-tooltip-foreground: #ffffff;
+
+  --theme-canvas-hsl: 0.00 0.00% 100.00%;
+  --theme-surface-hsl: 0.00 0.00% 100.00%;
+  --theme-surface-secondary-hsl: 0.00 0.00% 96.08%;
+  --theme-text-hsl: 218.57 16.28% 16.86%;
+  --theme-text-muted-hsl: 216.00 9.26% 42.35%;
+  --theme-text-subtle-hsl: 216.00 8.00% 59.80%;
+  --theme-border-hsl: 0.00 0.00% 89.80%;
+  --theme-border-strong-hsl: 0.00 0.00% 81.18%;
+  --theme-accent-hsl: 214.07 66.39% 47.84%;
+  --theme-accent-foreground-hsl: 0.00 0.00% 100.00%;
+  --theme-accent-soft-hsl: 214.29 60.00% 93.14%;
+  --theme-success-hsl: 144.00 100.00% 32.00%;
+  --theme-warning-hsl: 21.00 94.00% 46.00%;
+  --theme-danger-hsl: 1.00 75.00% 52.00%;
+  --theme-info-hsl: 209.00 100.00% 50.00%;
+  --theme-input-hsl: 0.00 0.00% 100.00%;
+  --theme-input-foreground-hsl: 218.57 16.28% 16.86%;
+  --theme-selection-hsl: 215.00 62.07% 88.63%;
+  --theme-focus-hsl: 213.81 66.32% 37.25%;
+  --theme-tooltip-hsl: 216.00 14.89% 18.24%;
+  --theme-tooltip-foreground-hsl: 0.00 0.00% 100.00%;
+
+  --theme-radius-sm: 6px;
+  --theme-radius-md: 8px;
+  --theme-radius-lg: 10px;
+  --theme-control-height: 32px;
+  --theme-control-shadow: 0 1px 2px rgb(26 34 48 / .04), inset 0 1px rgb(255 255 255 / .7);
+  --theme-inset-shadow: inset 0 1px 2px rgb(26 34 48 / .04);
+  --theme-floating-shadow: 0 8px 24px rgb(26 34 48 / .08), 0 1px 3px rgb(26 34 48 / .045);
+  --theme-shadow-control: var(--theme-control-shadow);
+  --theme-shadow-inset: var(--theme-inset-shadow);
+  --theme-shadow-floating: var(--theme-floating-shadow);
+  
+  --theme-surface-shadow: 0 1px 2px rgb(26 34 48 / .05), 0 12px 28px -14px rgb(26 34 48 / .18);
+  
+  --theme-lift-shadow: 0 1px 2px rgb(26 34 48 / .05), 0 12px 32px -12px rgb(26 34 48 / .28);
+
+  
+  --composer-shell-radius: 22px;
+  --composer-action-radius: 999px;
+  --composer-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --composer-overshoot: cubic-bezier(0.34, 1.42, 0.5, 1);
+  --composer-rest-shadow:
+    0 1px 2px rgb(26 34 48 / 0.05),
+    0 16px 34px -28px rgb(26 34 48 / 0.38);
+  --composer-focus-border: color-mix(in srgb, var(--theme-accent) 42%, var(--theme-border));
+  --composer-focus-shadow:
+    0 0 0 3px color-mix(in srgb, var(--theme-accent) 11%, transparent),
+    0 1px 2px rgb(26 34 48 / 0.05),
+    0 18px 38px -28px rgb(26 34 48 / 0.42);
+
+  
+  --theme-shadow-rgb: 0 0 0;
+  --theme-highlight-rgb: 255 255 255;
+
+  
+  --ui-canvas: #ffffff;
+  --ui-panel: rgb(255 255 255 / 1);
+  --ui-panel-soft: rgb(245 245 245 / 1);
+  --ui-text: #242932;
+  --ui-subtle: #626a76;
+  --ui-line: #e5e5e5;
+  --ui-line-strong: #cfcfcf;
+}
+
+.dark {
+  --theme-canvas: #181818;
+  --theme-surface: #1f1f1f;
+  --theme-surface-secondary: #262626;
+  --theme-text: #f5f4f0;
+  --theme-text-muted: #c9c7c0;
+  --theme-text-subtle: #a5a39c;
+  --theme-border: #2d323b;
+  --theme-border-strong: #4c535e;
+  --theme-accent: #296fcb;
+  --theme-accent-foreground: #ffffff;
+  --theme-accent-soft: #15263f;
+  --theme-success: hsl(104.04 43.43% 50.78%);
+  --theme-warning: hsl(27 100% 64%);
+  --theme-danger: #ef6375;
+  --theme-info: #66b4ff;
+  --theme-input: #1f1f1f;
+  --theme-input-foreground: #f5f4f0;
+  --theme-selection: #193459;
+  --theme-focus: #296fcb;
+  --theme-tooltip: #f7f8fa;
+  --theme-tooltip-foreground: #181818;
+
+  --theme-canvas-hsl: 0.00 0.00% 9.41%;
+  --theme-surface-hsl: 0.00 0.00% 12.16%;
+  --theme-surface-secondary-hsl: 0.00 0.00% 14.90%;
+  --theme-text-hsl: 48.00 20.00% 95.10%;
+  --theme-text-muted-hsl: 46.67 7.69% 77.06%;
+  --theme-text-subtle-hsl: 46.67 4.76% 62.94%;
+  --theme-border-hsl: 218.57 13.46% 20.39%;
+  --theme-border-strong-hsl: 216.67 10.59% 33.33%;
+  --theme-accent-hsl: 214.07 66.39% 47.84%;
+  --theme-accent-foreground-hsl: 0.00 0.00% 100.00%;
+  --theme-accent-soft-hsl: 215.71 50.00% 16.47%;
+  --theme-success-hsl: 104.04 43.43% 50.78%;
+  --theme-warning-hsl: 27.00 100.00% 64.00%;
+  --theme-danger-hsl: 352.29 81.40% 66.27%;
+  --theme-info-hsl: 209.00 100.00% 70.00%;
+  --theme-input-hsl: 0.00 0.00% 12.16%;
+  --theme-input-foreground-hsl: 48.00 20.00% 95.10%;
+  --theme-selection-hsl: 214.69 56.14% 22.35%;
+  --theme-focus-hsl: 214.07 66.39% 47.84%;
+  --theme-tooltip-hsl: 0.00 0.00% 97.45%;
+  --theme-tooltip-foreground-hsl: 0.00 0.00% 9.41%;
+
+  --theme-control-shadow: 0 1px 2px rgb(0 0 0 / .14), inset 0 1px rgb(255 255 255 / .035);
+  --theme-inset-shadow: inset 0 1px 2px rgb(0 0 0 / .14);
+  --theme-floating-shadow: 0 10px 28px rgb(0 0 0 / .20), 0 1px 3px rgb(0 0 0 / .14);
+  --theme-shadow-control: var(--theme-control-shadow);
+  --theme-shadow-inset: var(--theme-inset-shadow);
+  --theme-shadow-floating: var(--theme-floating-shadow);
+  --theme-surface-shadow: 0 1px 2px rgb(0 0 0 / .3), 0 14px 34px -14px rgb(0 0 0 / .55);
+  --theme-lift-shadow: 0 1px 2px rgb(0 0 0 / .32), 0 14px 36px -14px rgb(0 0 0 / .6);
+
+  --composer-rest-shadow:
+    0 1px 2px rgb(0 0 0 / 0.32),
+    0 16px 36px -26px rgb(0 0 0 / 0.62);
+  --composer-focus-border: color-mix(in srgb, var(--theme-accent) 50%, var(--theme-border));
+  --composer-focus-shadow:
+    0 0 0 3px color-mix(in srgb, var(--theme-accent) 22%, transparent),
+    0 1px 2px rgb(0 0 0 / 0.32),
+    0 18px 40px -26px rgb(0 0 0 / 0.68);
+
+  --ui-canvas: #181818;
+  --ui-panel: #1f1f1f;
+  --ui-panel-soft: rgb(38 38 38 / 0.7);
+  --ui-text: #f5f4f0;
+  --ui-subtle: #c9c7c0;
+  --ui-line: #2d323b;
+  --ui-line-strong: #4c535e;
+}
+
+
+:root,
+.dark {
+  color-scheme: light;
+  --ui-canvas: var(--theme-canvas);
+  --ui-panel: var(--theme-surface);
+  --ui-panel-soft: var(--theme-surface-secondary);
+  --ui-text: var(--theme-text);
+  --ui-subtle: var(--theme-text-muted);
+  --ui-line: var(--theme-border);
+  --ui-line-strong: var(--theme-border-strong);
+  --ui-signal: var(--theme-accent);
+  --ui-canvas-hsl: var(--theme-canvas-hsl);
+  --ui-panel-hsl: var(--theme-surface-hsl);
+  --ui-panel-soft-hsl: var(--theme-surface-secondary-hsl);
+  --ui-text-hsl: var(--theme-text-hsl);
+  --ui-subtle-hsl: var(--theme-text-muted-hsl);
+  --ui-line-hsl: var(--theme-border-hsl);
+  --ui-line-strong-hsl: var(--theme-border-strong-hsl);
+  --ui-signal-hsl: var(--theme-accent-hsl);
+
+  --ui-accent: var(--theme-accent);
+  --ui-accent-soft: var(--theme-accent-soft);
+  --ui-shadow-control: var(--theme-control-shadow);
+  --ui-shadow-inset: var(--theme-inset-shadow);
+  --ui-shadow-floating: var(--theme-floating-shadow);
+  --ui-tooltip-background: var(--theme-tooltip);
+  --ui-tooltip-foreground: var(--theme-tooltip-foreground);
+
+  --background-hsl: var(--theme-canvas-hsl);
+  --foreground-hsl: var(--theme-text-hsl);
+  --border-hsl: var(--theme-border-hsl);
+  --muted-hsl: var(--theme-surface-secondary-hsl);
+  --background: var(--theme-canvas);
+  --foreground: var(--theme-text);
+  --border: var(--theme-border);
+  --surface: var(--theme-surface);
+  --surface-foreground: var(--theme-text);
+  --surface-secondary: var(--theme-surface-secondary);
+  --surface-shadow: var(--theme-surface-shadow);
+  --overlay: var(--theme-surface);
+  --overlay-foreground: var(--theme-text);
+  --default: var(--theme-surface-secondary);
+  --default-hover: var(--theme-border);
+  --default-foreground: var(--theme-text);
+  --muted: var(--theme-text-muted);
+  --muted-foreground: var(--theme-text-muted-hsl);
+  --card: var(--theme-surface-hsl);
+  --card-foreground: var(--theme-text-hsl);
+  --popover: var(--theme-surface-hsl);
+  --popover-foreground: var(--theme-text-hsl);
+  --secondary: var(--theme-surface-secondary-hsl);
+  --input: var(--theme-input-hsl);
+  --field-background: var(--theme-input);
+  --field-foreground: var(--theme-input-foreground);
+  --field-placeholder: var(--theme-text-muted);
+  --field-border: var(--theme-border);
+  --field-border-hover: var(--theme-border-strong);
+  --field-hover: var(--theme-surface-secondary);
+  --field-focus: var(--theme-surface);
+  --separator: var(--theme-border);
+  --segment: var(--theme-surface);
+  --segment-foreground: var(--theme-text);
+  --scrollbar: var(--theme-border-strong);
+  --agent-glass-bg: var(--theme-surface);
+  --agent-glass-border: var(--theme-border);
+  --agent-glass-shadow: var(--theme-shadow-control);
+
+  --accent-hsl: var(--theme-accent-hsl);
+  --accent-foreground-hsl: var(--theme-accent-foreground-hsl);
+  --accent: var(--theme-accent);
+  --accent-foreground: var(--theme-accent-foreground);
+  --primary: var(--theme-accent-hsl);
+  --primary-foreground: var(--theme-accent-foreground-hsl);
+  --secondary-foreground: var(--theme-text-hsl);
+  --success: var(--theme-success);
+  --success-foreground: var(--theme-tooltip-foreground);
+  --success-hsl: var(--theme-success-hsl);
+  --warning: var(--theme-warning);
+  --warning-foreground: var(--theme-tooltip-foreground);
+  --warning-hsl: var(--theme-warning-hsl);
+  --danger: var(--theme-danger);
+  --danger-foreground: var(--theme-tooltip-foreground);
+  --danger-hsl: var(--theme-danger-hsl);
+  --info: var(--theme-info);
+  --info-foreground: var(--theme-tooltip-foreground);
+  --info-hsl: var(--theme-info-hsl);
+  --destructive: var(--theme-danger-hsl);
+  --destructive-foreground: var(--theme-tooltip-foreground-hsl);
+  --ring: var(--theme-focus-hsl);
+  --focus: var(--theme-focus);
+  --field-border-focus: var(--theme-focus);
+
+  --theme-radius-compat: 10px;
+  --radius: var(--theme-radius-compat);
+  --radius-lg: var(--theme-radius-lg);
+  --radius-md: var(--theme-radius-md);
+  --radius-sm: var(--theme-radius-sm);
+}
+
+.dark {
+  color-scheme: dark;
+}

@@ -1,0 +1,75 @@
+.session-slash-menu {
+  position: fixed;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  background: hsl(var(--card));
+  color: var(--foreground);
+  box-shadow: 0 12px 32px hsl(0 0% 0% / 0.16);
+  pointer-events: auto;
+  scrollbar-width: thin;
+}
+
+.session-slash-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.125rem;
+  padding: 0 0.5rem;
+  border-radius: 0.4375rem;
+  cursor: pointer;
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.session-slash-option:hover {
+  background: hsl(var(--foreground) / 0.05);
+}
+
+.session-slash-option[aria-selected="true"] {
+  background: hsl(var(--primary) / 0.13);
+}
+
+.session-slash-option[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.session-slash-option > svg {
+  flex-shrink: 0;
+  color: hsl(var(--muted-foreground));
+}
+
+.session-slash-option[aria-selected="true"] > svg {
+  color: hsl(var(--primary));
+}
+
+.session-slash-name {
+  flex-shrink: 0;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.session-slash-desc {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: hsl(var(--muted-foreground));
+}
+
+.session-slash-status {
+  margin: 0;
+  padding: 0.5rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.6875rem;
+}
+
+.session-slash-status.is-error {
+  color: var(--danger);
+}

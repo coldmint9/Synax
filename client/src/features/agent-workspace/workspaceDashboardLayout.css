@@ -1,0 +1,147 @@
+
+:is(.work-page, .work-details-dialog) .workspace-dashboard--custom,
+.workspace-dashboard--custom {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  padding: 6px;
+  background: transparent;
+}
+.dashboard-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--dashboard-panel-min-height, 0px);
+  flex: 0 1 var(--dashboard-panel-preferred-height, auto);
+  max-height: 420px;
+  border-radius: 12px;
+}
+.workspace-dashboard--custom .dashboard-panel {
+  border: 1px solid transparent;
+  border-radius: var(--work-panel-radius, 12px);
+  background: var(--work-surface, var(--surface));
+  box-shadow: var(--surface-shadow);
+}
+.workspace-dashboard--custom .runtime-profile .runtime-profile-card {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.dashboard-panel-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.dashboard-panel-content > .ws-card,
+.dashboard-panel-content > .work-runtime-details,
+.dashboard-panel-content > .work-runtime-details > .ws-card {
+  display: flex;
+  flex: 1 1 auto !important;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.dashboard-panel:has(> .dashboard-panel-content > .ws-card[data-open="false"]),
+.dashboard-panel:has(
+  > .dashboard-panel-content
+    > .work-runtime-details
+    > .ws-card[data-open="false"]
+) {
+  flex: 0 0 auto;
+  height: auto !important;
+  min-height: 0;
+  --dashboard-panel-min-height: 0px !important;
+}
+:is(.work-page, .work-details-dialog)
+  .dashboard-panel-content
+  > .ws-card
+  > .ws-card-head,
+:is(.work-page, .work-details-dialog)
+  .dashboard-panel-content
+  > .work-runtime-details
+  > .ws-card
+  > .ws-card-head,
+.dashboard-panel-content > .ws-card > .ws-card-head,
+.dashboard-panel-content > .work-runtime-details > .ws-card > .ws-card-head {
+  position: relative;
+  flex: 0 0 auto;
+}
+:is(.work-page, .work-details-dialog)
+  .dashboard-panel-content
+  > .ws-card
+  > .ws-card-body,
+:is(.work-page, .work-details-dialog)
+  .dashboard-panel-content
+  > .work-runtime-details
+  > .ws-card
+  > .ws-card-body,
+.dashboard-panel-content > .ws-card > .ws-card-body,
+.dashboard-panel-content > .work-runtime-details > .ws-card > .ws-card-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.dashboard-panel .work-todos {
+  max-height: none;
+}
+
+.workspace-dashboard--custom[data-overflow="true"] {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.workspace-dashboard--custom[data-overflow="true"] > .dashboard-panel {
+  flex-shrink: 0;
+}
+
+.dashboard-panel:has(> .dashboard-panel-content:empty) {
+  display: none;
+}
+.dashboard-panel-content > .work-runtime-details {
+  margin: 0;
+}
+.work-runtime-details .ws-card-head {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.work-runtime-details .ws-card-toggle {
+  flex: 0 0 auto;
+}
+.work-runtime-details .ws-card-tail {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.runtime-header-metrics,
+.runtime-session-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+
+.workspace-dashboard .ws-repository-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex: 0 0 auto;
+  gap: 5px;
+}

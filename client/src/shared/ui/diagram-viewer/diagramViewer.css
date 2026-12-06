@@ -1,0 +1,49 @@
+
+.diagram-viewer-paper {
+  display: flex;
+  flex: 0 0 auto;
+  padding: 18px;
+  border-radius: var(--theme-radius-lg);
+  background: var(--background);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 0.55);
+}
+
+.diagram-viewer-svg {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.diagram-viewer-svg svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: auto;
+}
+
+.diagram-viewer-paper:not([data-sized]) {
+  width: min(100%, 960px);
+  height: 100%;
+}
+
+.diagram-viewer-paper:not([data-sized]) .diagram-viewer-svg svg {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.diagram-viewer-svg :where(
+  .node[data-shape="rectangle"],
+  .node[data-shape="rounded"],
+  .actor,
+  .subgraph,
+  .class-node,
+  .entity,
+  .block
+) > rect {
+  rx: var(--theme-radius-lg);
+  ry: var(--theme-radius-lg);
+}

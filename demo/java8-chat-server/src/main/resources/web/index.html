@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Synax · 本地对话</title>
+    <link rel="stylesheet" href="/chat.css" />
+    <script defer src="/chat.js"></script>
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <span class="mark" aria-hidden="true">S</span><strong>Synax</strong
+        ><small>本地对话</small>
+      </div>
+      <button id="create">＋ 新建对话</button>
+      <h2>会话记录</h2>
+      <nav id="list" aria-label="会话记录"></nav>
+    </aside>
+    <main>
+      <header><h1 id="title">新对话</h1></header>
+      <section id="thread" aria-label="消息记录" aria-live="polite"></section>
+      <form>
+        <label class="sr" for="input">消息</label
+        ><textarea
+          id="input"
+          rows="2"
+          placeholder="输入消息…"
+          required
+        ></textarea>
+        <div class="bar">
+          <span id="status" role="status"></span
+          ><button id="send" type="submit">发送 ↑</button>
+        </div>
+      </form>
+    </main>
+  </body>
+</html>

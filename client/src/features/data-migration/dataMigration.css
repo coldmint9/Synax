@@ -1,0 +1,112 @@
+
+.data-migration {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--background, #ffffff);
+  color: var(--foreground, #24262b);
+}
+
+.data-migration__panel {
+  width: min(460px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.data-migration__title {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.data-migration__stage {
+  font-size: 13px;
+  color: hsl(var(--muted-foreground));
+}
+
+.data-migration__track {
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--foreground, #24262b) 10%, transparent);
+}
+
+.data-migration__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: hsl(var(--primary));
+  transition: width 240ms ease-out;
+}
+
+.data-migration__counts {
+  display: flex;
+  gap: 20px;
+  margin: 0;
+}
+
+.data-migration__counts div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.data-migration__counts dt {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground));
+}
+
+.data-migration__counts dd {
+  margin: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-migration__failure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.data-migration__failure p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--danger, #e02e2a);
+}
+
+.data-migration__note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: hsl(var(--muted-foreground));
+}
+
+.data-migration__retry,
+.data-migration__start {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--border, #e5e5e5);
+  border-radius: 8px;
+  background: hsl(var(--primary));
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+.data-migration__retry:hover,
+.data-migration__start:hover {
+  filter: brightness(1.06);
+}
+
+.data-migration__retry:focus-visible,
+.data-migration__start:focus-visible {
+  outline: 2px solid var(--theme-focus, #20579e);
+  outline-offset: 2px;
+}

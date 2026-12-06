@@ -1,0 +1,92 @@
+
+.agent-session-composer-rail {
+  position: relative;
+  width: 100%;
+}
+
+.workspace-hill-anchor {
+  
+  margin: 0 24px 4px;
+  min-width: 0;
+  max-width: calc(100% - 48px);
+}
+
+
+.workspace-hill-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.workspace-hill-row > * {
+  min-width: 0;
+}
+
+
+.workspace-hill-row > .workspace-hill::before {
+  content: "";
+  width: 1px;
+  height: 12px;
+  flex: 0 0 auto;
+  margin-right: 2px;
+  background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+
+.workspace-hill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow: none;
+}
+
+.workspace-hill > svg {
+  flex-shrink: 0;
+}
+
+.workspace-hill > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.workspace-hill > .git-workspace-trigger-branch {
+  flex: 0 1 auto;
+  color: var(--theme-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace-hill > .git-workspace-trigger-branch::before {
+  content: "·";
+  margin-inline-end: 6px;
+}
+
+.workspace-hill:focus-visible {
+  outline: none;
+}
+
+.workspace-hill:not(:disabled):hover > .git-workspace-trigger-label,
+.workspace-hill:focus-visible > .git-workspace-trigger-label {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.workspace-hill:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}

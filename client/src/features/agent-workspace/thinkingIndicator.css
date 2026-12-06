@@ -1,0 +1,51 @@
+
+.status-indicator.session-thinking-status {
+  --status-ink: var(--flow-muted, hsl(var(--muted-foreground)));
+  align-items: center;
+  gap: 6px;
+  min-height: 25px;
+  padding: 0;
+  font-size: var(--agent-chat-font-size, 14px);
+  line-height: 1.65;
+}
+
+@media (pointer: coarse) {
+  .status-indicator.session-thinking-status { min-height: 44px; }
+}
+
+
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  @media (prefers-reduced-motion: no-preference) {
+    .status-indicator.session-thinking-status[data-active="true"] .status-indicator__label {
+      background-image: linear-gradient(105deg,
+        var(--flow-muted, hsl(var(--muted-foreground))) 43%,
+        var(--flow-sweep-peak, var(--foreground)) 48%,
+        var(--flow-sweep-peak, var(--foreground)) 52%,
+        var(--flow-muted, hsl(var(--muted-foreground))) 57%);
+      
+      background-size: 250% 100%;
+      background-repeat: repeat;
+      animation: session-thinking-sweep 2.8s steps(48, end) infinite;
+    }
+  }
+}
+
+@keyframes session-thinking-sweep {
+  0%, 12% { background-position: 100% 0; }
+  72%, 100% { background-position: -65% 0; }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .status-indicator.session-thinking-status .status-indicator__label {
+    background: none;
+    color: var(--flow-muted, hsl(var(--muted-foreground)));
+  }
+}
+
+@media (forced-colors: active) {
+  .status-indicator.session-thinking-status .status-indicator__label {
+    background: none;
+    color: ButtonText;
+  }
+}

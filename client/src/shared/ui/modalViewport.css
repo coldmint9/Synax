@@ -1,0 +1,115 @@
+
+body:has(.ui-dialog-root, .dialog-overlay) .workbench-header { z-index: 30; }
+
+
+.ui-dialog-viewport {
+  height: min(100dvh, var(--visual-viewport-height, 100dvh));
+}
+.ui-dialog-root[data-surface="dialog"] .ui-dialog-viewport {
+  padding: max(12px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+}
+.ui-dialog-container { min-height: 0; max-height: 100%; }
+.ui-dialog-panel {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.ui-dialog-panel :is(fieldset, .ui-field) { min-width: 0; max-width: 100%; }
+
+.dialog-content {
+  width: min(26rem, 100%);
+}
+
+
+body > .dialog-overlay {
+  z-index: 50;
+  inset: var(--dialog-viewport-top, 0px) auto auto
+    var(--dialog-viewport-left, 0px);
+  width: var(--dialog-viewport-width, 100%);
+  height: var(--dialog-viewport-height, 100dvh);
+  padding: max(12px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+body > .dialog-overlay > .dialog-content {
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+  margin: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.dialog-content .dialog-actions {
+  flex-wrap: wrap;
+}
+.dialog-content.workspace-directory-picker {
+  width: 42rem;
+  height: 37.5rem;
+}
+
+
+.media-preview-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: calc(100dvw - 24px);
+  height: calc(100dvh - 24px);
+  max-width: 100%;
+  max-height: 100%;
+  border: 0;
+  padding: 48px 16px 16px;
+  color: rgb(var(--theme-highlight-rgb));
+  background: rgb(var(--theme-shadow-rgb) / 0.8);
+  overflow: auto;
+}
+.media-preview-dialog[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.media-preview-dialog::backdrop {
+  background: rgb(var(--theme-shadow-rgb) / 0.8);
+}
+.media-preview-dialog > img {
+  min-width: 0;
+  min-height: 0;
+}
+
+@media (max-width: 480px) {
+  .ui-dialog-panel {
+    padding: 16px;
+  }
+  .ui-dialog-panel > .ui-dialog-body {
+    padding-inline: 3px;
+  }
+  .ui-dialog-footer > :is(span, div) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .workspace-directory-picker.dialog-content {
+    padding: 16px;
+  }
+}
+
+@media (max-height: 420px) {
+  .ui-dialog-panel:not(.work-details-dialog) {
+    display: block;
+  }
+  .ui-dialog-panel:not(.work-details-dialog) > .ui-dialog-body {
+    overflow: visible;
+    max-height: none;
+  }
+  body > .dialog-overlay > :is(.workspace-create, .workspace-directory-picker) {
+    display: block;
+  }
+  .workspace-create .workspace-create-body,
+  .workspace-directory-picker > .overflow-y-auto {
+    overflow: visible;
+  }
+}

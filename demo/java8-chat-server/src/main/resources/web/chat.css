@@ -1,0 +1,245 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  height: 100vh;
+  height: 100dvh;
+  background: #fbfaf7;
+  color: #242e2a;
+  font:
+    15px/1.6 "DM Sans",
+    "PingFang SC",
+    system-ui,
+    sans-serif;
+}
+aside {
+  background: #eeeee7;
+  padding: 26px 16px;
+  border-right: 1px solid #d7d9ce;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 5px 28px;
+}
+.brand strong {
+  font-size: 22px;
+  letter-spacing: 0.08em;
+}
+.brand small {
+  color: #526158;
+}
+.mark {
+  background: #295840;
+  color: white;
+  padding: 2px 9px;
+  border-radius: 9px;
+  font-family: serif;
+  font-size: 22px;
+}
+button,
+textarea {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+  border: 0;
+  border-radius: 9px;
+}
+button:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #427655;
+  outline-offset: 3px;
+}
+#create {
+  background: white;
+  color: #27523e;
+  border: 1px solid #ccd2c6;
+  padding: 9px;
+}
+h2 {
+  font-size: 12px;
+  color: #616b63;
+  margin: 24px 8px 9px;
+}
+nav {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+nav button {
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  background: transparent;
+  padding: 9px 11px;
+}
+nav button[aria-current="true"] {
+  background: #dbe4d7;
+  color: #19462f;
+  font-weight: 600;
+}
+main {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+}
+header {
+  padding: 17px 5%;
+  border-bottom: 1px solid #e1e1d9;
+}
+h1 {
+  font-size: 17px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+section {
+  overflow: auto;
+  padding: 22px max(5%, calc((100% - 780px) / 2));
+}
+.empty {
+  color: #607064;
+  text-align: center;
+  margin: 15vh auto;
+  font:
+    28px/1.4 Georgia,
+    "Songti SC",
+    serif;
+}
+article {
+  margin: 12px 0 20px;
+  max-width: 91%;
+  width: fit-content;
+}
+article small {
+  font-size: 12px;
+  color: #657268;
+}
+article p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 4px 0;
+  padding: 10px 15px;
+  background: #fff;
+  border: 1px solid #e1e1d9;
+  border-radius: 2px 14px 14px;
+}
+.user {
+  margin-left: auto;
+}
+.user small {
+  display: block;
+  text-align: right;
+}
+.user p {
+  background: #e2ebdf;
+  border: 0;
+  border-radius: 14px 2px 14px 14px;
+}
+form {
+  background: white;
+  border: 1px solid #c9d0c7;
+  border-radius: 15px;
+  padding: 12px 15px;
+  margin: 12px auto 22px;
+  width: min(90%, 780px);
+}
+textarea {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  resize: vertical;
+  max-height: 23vh;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#status {
+  font-size: 13px;
+  color: #526158;
+  overflow-wrap: anywhere;
+}
+#send {
+  background: #28573f;
+  color: white;
+  padding: 6px 18px;
+  flex-shrink: 0;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.sr {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+@media (max-width: 650px) {
+  body {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+  aside {
+    padding: 10px 16px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+  }
+  .brand {
+    margin: 0;
+  }
+  .brand strong {
+    font-size: 18px;
+  }
+  aside h2 {
+    display: none;
+  }
+  nav {
+    grid-column: 1/-1;
+    flex-direction: row;
+  }
+  nav button {
+    flex: none;
+    max-width: 170px;
+  }
+  header {
+    padding: 9px 5%;
+  }
+  .empty {
+    margin: 8vh auto;
+  }
+  form {
+    margin-bottom: 10px;
+  }
+}
+
+.approval-actions {
+  display: flex;
+  gap: 8px;
+}
+.approval-actions button {
+  padding: 6px 14px;
+}
+.approval-actions button:last-child {
+  background: #28573f;
+  color: white;
+}

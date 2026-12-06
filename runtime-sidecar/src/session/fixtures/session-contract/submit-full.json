@@ -1,0 +1,113 @@
+{
+  "protocolVersion": 1,
+  "sessionId": "s_full",
+  "runId": "r_full",
+  "requestId": "submit:full",
+  "mode": "continue",
+  "input": {
+    "message": "hello",
+    "messageSource": "user",
+    "contentParts": [
+      {
+        "type": "text",
+        "text": "hello"
+      }
+    ],
+    "model": "gpt-test",
+    "reasoningEffort": "high"
+  },
+  "provider": {
+    "apiFormat": "openai",
+    "baseUrl": "http://127.0.0.1:1/v1",
+    "model": "gpt-test",
+    "apiKey": "secret"
+  },
+  "contextPolicy": { "contextLimit": 1000000, "inputLimit": 902500, "outputReserve": 64000 },
+  "policy": {
+    "workspaceRoot": "/workspace",
+    "access": "readOnly",
+    "unrestricted": false,
+    "approval": "always",
+    "unattended": false,
+    "answerable": true,
+    "rules": []
+  },
+  "context": {
+    "systemPrompt": "system",
+    "runtimeReminder": "<system-reminder>Working tree status</system-reminder>",
+    "beforeModelTools": [
+      {
+        "id": "load-1",
+        "name": "skill_load",
+        "input": { "skillId": "skill-1" }
+      }
+    ],
+    "retainedSkills": { "skill-2": "Skill instructions." },
+    "prompt": [
+      {
+        "role": "user",
+        "content": "earlier"
+      }
+    ],
+    "skills": [
+      {
+        "id": "skill-1"
+      }
+    ],
+    "memory": {
+      "profile": "focused"
+    },
+    "flow": {
+      "channelId": "channel-1"
+    },
+    "references": [
+      {
+        "id": "reference-1"
+      }
+    ]
+  },
+  "tools": [
+    {
+      "name": "file.read",
+      "description": "Read a file",
+      "inputSchema": {
+        "type": "object"
+      },
+      "modelSchema": {
+        "type": "object"
+      },
+      "route": "native",
+      "category": "read",
+      "mutability": "read"
+    },
+    {
+      "name": "mcp.demo",
+      "description": "Demo tool",
+      "inputSchema": {
+        "type": "object"
+      },
+      "modelSchema": {},
+      "route": "rpc",
+      "category": "mcp",
+      "mutability": "write",
+      "idleTimeoutMs": 120000
+    },
+    {
+      "name": "skill_load",
+      "description": "Load a skill",
+      "inputSchema": { "type": "object" },
+      "modelSchema": {},
+      "route": "rpc",
+      "category": "skill",
+      "mutability": "read"
+    }
+  ],
+  "persist": true,
+  "runDocument": {
+    "id": "r_full",
+    "sessionId": "s_full",
+    "status": "queued"
+  },
+  "epoch": 12,
+  "revision": 7
+}

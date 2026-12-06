@@ -1,0 +1,45 @@
+
+.compaction-progress {
+  position: relative;
+  width: 72px;
+  height: 4px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--status-ink, currentColor) 16%, transparent);
+}
+
+.compaction-progress__fill {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 32%;
+  background: color-mix(in srgb, var(--status-ink, currentColor) 62%, transparent);
+  animation: compaction-progress-sweep 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+
+.compaction-progress__fill--value {
+  animation: none;
+  transform: none;
+  transition: width 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes compaction-progress-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(312.5%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compaction-progress__fill {
+    animation: none;
+    transform: none;
+  }
+  .compaction-progress__fill--value { transition: none; }
+}
+
+@media (forced-colors: active) {
+  .compaction-progress {
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+  .compaction-progress__fill { background: Highlight; }
+}
