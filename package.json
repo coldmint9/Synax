@@ -2,7 +2,7 @@
   "name": "synax",
   "productName": "Synax",
   "private": true,
-  "version": "2.27.0",
+  "version": "2.27.1",
   "license": "Apache-2.0",
   "author": "Synax contributors",
   "description": "Synax local-first AI workspace",

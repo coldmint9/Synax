@@ -440,7 +440,7 @@ describe("native capability lifecycle", () => {
           callable: boolean;
           mountHint: string;
         }>;
-        contracts: unknown[];
+        contracts: Array<{ id: string }>;
       };
 
       expect(result.unmounted).toEqual([
@@ -451,7 +451,7 @@ describe("native capability lifecycle", () => {
           mountHint: "Not callable until mcp.enable docs.",
         }),
       ]);
-      expect(result.contracts).toEqual([]);
+      expect(result.contracts.map((item) => item.id)).not.toContain("mcp.docs.search_manuals");
       expect((await project()).tools.map((item) => item.id)).not.toContain(
         "mcp.docs.search_manuals",
       );

@@ -125,7 +125,21 @@ it("does not let a background send steal the visible session live subscription",
     selectedSessionId: "visible",
     sessions: [row("visible"), row("background")],
   });
-  vi.mocked(agentRuntimeApi.submitRun).mockResolvedValue({} as never);
+  vi.mocked(agentRuntimeApi.submitRun).mockImplementation(async (sessionId) => ({
+    run: {
+      id: `run-${sessionId}`,
+      sessionId,
+      status: "running",
+      startedAt: "2026-09-16T00:00:01Z",
+      completedAt: null,
+      triggerMessageId: null,
+      currentStep: 0,
+      stopReason: null,
+      model: null,
+      metadata: {},
+    },
+    reused: false,
+  }));
   vi.mocked(agentRuntimeApi.listSessions).mockResolvedValue(
     page([row("visible"), row("background")]),
   );

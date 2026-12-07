@@ -207,7 +207,7 @@ describe("SubSessionCard interaction summary", () => {
       updatedAt: "2026-10-25T08:01:00.000Z",
     };
     render(<SubSessionCard session={stopped} />);
-    expect(screen.getByText("已中断")).toBeVisible();
+    expect(screen.getByText("已停止")).toBeVisible();
     expect(screen.queryByText("失败")).not.toBeInTheDocument();
     const reason = screen.getByText("Rust loop cancelled.");
     expect(reason).toBeVisible();

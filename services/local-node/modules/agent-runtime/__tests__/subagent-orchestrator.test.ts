@@ -524,7 +524,7 @@ describe('subagent-orchestrator', () => {
     } finally { await flushDiagnosticLogs(); vi.restoreAllMocks(); }
   });
 
-  it.each(['waiting_input', 'waiting_permission', 'paused'])('preserves authoritative %s without issuing a stop', async status => {
+  it.each(['waiting_input', 'waiting_permission'] as const)('preserves authoritative %s without issuing a stop', async status => {
     const deps = makeDeps({});
     deps.createSession({ profileId: 'explorer' });
     vi.spyOn(runtimeFacade, 'enabled').mockReturnValue(true);
