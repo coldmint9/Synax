@@ -5,6 +5,7 @@ import path from 'node:path';
 import {startRustRuntimeSidecar} from '../local-node/infrastructure/runtime/rust-sidecar.js';
 import {businessStore,BUSINESS_COLLECTIONS} from '../local-node/infrastructure/persistence/business-store.js';
 import {runtimeClient,decode} from '../local-node/modules/agent-runtime/sidecar/runtime-repository.js';
+import {RuntimeSidecarError} from '../local-node/modules/agent-runtime/sidecar/sidecar-client.js';
 import {randomUUID} from 'node:crypto';
 type RuntimeHandle = Awaited<ReturnType<typeof startRustRuntimeSidecar>>;
 let supervisor:RuntimeHandle|undefined;
@@ -50,6 +51,23 @@ async function replaceTestRuntime(resetData = false):Promise<void> {
 export function restartTestRuntime():Promise<void> {
   return replaceTestRuntime();
 }
+
+async function resetTestRuntimeState(): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await runtimeClient().resetTestRuntime();
+      return;
+    } catch (error) {
+      // A background derived-file write can finish while the test store is being removed.
+      if (attempt >= 3 || !(error instanceof RuntimeSidecarError) ||
+          error.code !== "STORAGE_UNAVAILABLE" || !error.message.includes("Directory not empty")) {
+        throw error;
+      }
+      await new Promise<void>(resolve => setTimeout(resolve, 100 * 2 ** attempt));
+    }
+  }
+}
+
 export async function clearBusinessTestData():Promise<void> {
   await ensureTestRuntime();await businessStore.flush();
   if (historyEngine === 'v3') {
@@ -59,7 +77,7 @@ export async function clearBusinessTestData():Promise<void> {
     await businessStore.refresh();
     return;
   }
-  await runtimeClient().resetTestRuntime();
+  await resetTestRuntimeState();
   for(const name of BUSINESS_COLLECTIONS){
     const sessionId=`metadata:${name}`;
     let after:string|undefined;
