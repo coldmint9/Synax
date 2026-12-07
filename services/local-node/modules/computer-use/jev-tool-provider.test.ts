@@ -14,7 +14,9 @@ beforeEach(async () => {
   const { updateGlobalConfig } = await import('../../infrastructure/runtime/config/config-store.js');
   updateGlobalConfig({ computerUse: { enabled: true } }, 'test');
 });
-afterEach(() => {
+afterEach(async () => {
+  const { stopTestRuntime } = await import('../../../test-fixtures/rust-runtime.js');
+  await stopTestRuntime();
   process.env.DATA_ROOT = saved.root; process.env.SYNAX_JEV_MOCK = saved.mock; process.env.TYPESAFE_API_KEY = saved.key;
   fs.rmSync(root, { recursive: true, force: true }); vi.resetModules();
 });

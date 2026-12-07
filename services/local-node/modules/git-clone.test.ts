@@ -49,7 +49,7 @@ describe('git clone', () => {
     expect(options.env.GIT_SSH_COMMAND).toContain('BatchMode=yes');
     
     expect(hostToken).not.toHaveBeenCalled();
-    expect(options.env.GIT_CONFIG_COUNT).toBeUndefined();
+    expect(options.env.GIT_CONFIG_COUNT).toBe(process.env.GIT_CONFIG_COUNT);
   });
 
   it('keeps an SSH address and its own port unchanged', () => {

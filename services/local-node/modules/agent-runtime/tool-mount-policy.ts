@@ -72,7 +72,8 @@ export function isToolMountedForSession(session: AgentSession, tool: { id: strin
     return false;
   }
   if (NATIVE_PROTOCOL_IDS.has(tool.id) && !nativeCapabilitiesEnabled(session)) return false;
-  if (session.parentSessionId && SESSION_CONTROL_ACTUATOR_TOOL_IDS.has(tool.id)) return false;
+  if ((session.parentSessionId || flowMarkerOf(session)?.role === "member") &&
+      SESSION_CONTROL_ACTUATOR_TOOL_IDS.has(tool.id)) return false;
   
   
   if (tool.id === "closeout.report" && flowMarkerOf(session)) return false;
@@ -99,13 +100,12 @@ export function isToolMountedForSession(session: AgentSession, tool: { id: strin
       (tool.id === 'super.message' || tool.id === 'super.close') &&
       openSuperRuns(session.sessionMetadata).length > 0;
   }
-  const root = controlRoot(session);
   const mode = workflowMode(session);
   if (tool.id === 'goal.update') return mode === 'goal' && !session.parentSessionId;
   if (tool.id === 'plan.propose') return mode === 'chat' || mode === 'plan' || mode === 'goal';
   if (tool.id === 'plan.execute') {
-    const plan = getStoredPlan(root.id);
-    return mode === 'plan' || mode === 'goal' || (mode === 'chat' && plan?.status === 'saved');
+    return mode === 'plan' || mode === 'goal' ||
+      (mode === 'chat' && getStoredPlan(controlRoot(session).id)?.status === 'saved');
   }
   return true;
 }

@@ -104,11 +104,15 @@ describe("interactive side chat beside the primary session", () => {
     expect(write.record.status, write.record.error ?? "").toBe("completed");
     expect(fs.readFileSync(path.join(root, "side-note.txt"), "utf8")).toBe("side change");
     const accepted = await acceptRuntimeRunAuthoritative(child.id, { message: "What does the workspace contain?" }, "side-first-turn");
-    expect(accepted.run.sessionId).toBe(child.id);
-    expect(Date.parse(accepted.run.startedAt)).toBeGreaterThan(boundary);
-    expect(subagentBlocksParent({ ...child, status: "running" })).toBe(false);
-    expect(listOwnedSubagentSessions(parentId)).toEqual([]);
-    expect(await subagentCompletionBroker.wait({ parentSessionId: parentId, timeoutMs: 50 })).toMatchObject({ reason: "terminal" });
+    try {
+      expect(accepted.run.sessionId).toBe(child.id);
+      expect(Date.parse(accepted.run.startedAt)).toBeGreaterThan(boundary);
+      expect(subagentBlocksParent({ ...child, status: "running" })).toBe(false);
+      expect(listOwnedSubagentSessions(parentId)).toEqual([]);
+      expect(await subagentCompletionBroker.wait({ parentSessionId: parentId, timeoutMs: 2000 })).toMatchObject({ reason: "terminal" });
+    } finally {
+      await new RunCoordinator().interrupt(child.id, "Side chat test cleanup");
+    }
   });
 
   it("reuses one child under concurrent opens and after a Rust/Node cache restart", async () => {

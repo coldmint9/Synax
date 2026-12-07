@@ -49,7 +49,7 @@ describe('fileDeleteTool', () => {
     expect(fs.existsSync(filePath)).toBe(false);
   });
 
-  it('rejects missing paths and directories', () => {
+  it('rejects missing paths and directories', async () => {
     const projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'Synax-file-delete-reject-'));
     tempDirs.push(projectDir);
     fs.mkdirSync(path.join(projectDir, 'pkg'));
@@ -68,11 +68,11 @@ describe('fileDeleteTool', () => {
       mutability: 'write' as const,
     };
 
-    expect(() => fileDeleteTool.execute({ ...baseInput, args: { path: 'missing.ts' } }))
-      .toThrow(/File not found/);
+    await expect(fileDeleteTool.execute({ ...baseInput, args: { path: 'missing.ts' } }))
+      .rejects.toThrow(/File not found/);
 
-    expect(() => fileDeleteTool.execute({ ...baseInput, args: { path: 'pkg' } }))
-      .toThrow(/only removes files/);
+    await expect(fileDeleteTool.execute({ ...baseInput, args: { path: 'pkg' } }))
+      .rejects.toThrow(/only removes files/);
   });
 
   it('requires write permission approval before deleting', async () => {

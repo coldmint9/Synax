@@ -1,4 +1,5 @@
 import { agentRuntimeStore } from "./session-store.js";
+import type { AgentRuntimeMessage } from "./contracts.js";
 import { runtimeHistory } from "./sidecar/runtime-history.js";
 import { AgentRuntimeError } from "./runtime-errors.js";
 import { randomUUID } from 'node:crypto';
@@ -44,9 +45,12 @@ export async function captureCheckpoint(
 
 
 
-export async function captureCompletedReply(sessionId: string, runId?: string): Promise<void> {
-  const message = agentRuntimeStore
-    .listMessages(sessionId)
+export async function captureCompletedReply(
+  sessionId: string,
+  runId?: string,
+  messages: readonly AgentRuntimeMessage[] = agentRuntimeStore.listMessages(sessionId),
+): Promise<void> {
+  const message = messages
     .filter(
       (m) =>
         m.role === "assistant" &&

@@ -5,6 +5,7 @@ import { emitRuntimeBusEvent } from "./runtime-bus-bridge.js";
 import { sessionHooks } from "./session-hooks.js";
 import { agentRuntimeStore } from "./session-store.js";
 import { runtimeHistory } from "./sidecar/runtime-history.js";
+import { captureCompletedReply } from "./runtime-history.js";
 import { runtimeSessionControl } from "./sidecar/runtime-session-control.js";
 
 
@@ -425,6 +426,14 @@ async function mirrorSettledEngineRun(
     try {
       await agentRuntimeStore.hydrateSessionSummary(sessionId, true);
       const session = agentRuntimeStore.tryGetSession(sessionId);
+      if (session && !session.parentSessionId && run.status === "completed" && summary) {
+        try {
+          const messages = await runtimeHistory.listRecentMessages(sessionId, 32);
+          await captureCompletedReply(sessionId, run.id, messages.reverse());
+        } catch (error) {
+          logger.warn({ sessionId, runId: run.id, error }, "[session-engine] reply checkpoint could not be saved");
+        }
+      }
       emitRuntimeBusEvent({
         type: "session_changed",
         sessionId,

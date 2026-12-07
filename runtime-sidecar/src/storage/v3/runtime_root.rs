@@ -403,11 +403,6 @@ impl V3RuntimeRoot {
     
     
     pub fn rebuild_derived(&self, id: &str) -> JsonlResult<Option<Value>> {
-        let rev = self
-            .store
-            .store()
-            .revision(id)
-            .map_err(|error| self.park(id, StoreError::from(error)))?;
         self.rebuild_visits.fetch_add(1, Ordering::Relaxed);
         
         
@@ -415,10 +410,15 @@ impl V3RuntimeRoot {
             self.rebuild_replays.fetch_add(1, Ordering::Relaxed);
         }
         let handle = self.session(id)?;
-        let value = {
+        let (rev, value) = {
             let actor = handle.actor.lock();
             let row = crate::storage::jsonl::session::list_row(&actor);
-            row.h.is_object().then(|| list_projection::summary(&row.h))
+            let rev = self
+                .store
+                .store()
+                .recovered_revision(id)
+                .map_err(|error| self.park(id, StoreError::from(error)))?;
+            (rev, row.h.is_object().then(|| list_projection::summary(&row.h)))
         };
         drop(handle);
         match value {
@@ -776,7 +776,7 @@ impl V3RuntimeRoot {
         if !row.h.is_object() {
             return Ok(());
         }
-        let rev = self.store.store().revision(&handle.id)?;
+        let rev = self.store.store().recovered_revision(&handle.id)?;
         let value = list_projection::summary(&row.h);
         self.write_row(&handle.id, rev, value)
     }

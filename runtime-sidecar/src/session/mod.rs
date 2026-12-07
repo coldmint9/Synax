@@ -13,6 +13,7 @@ mod context;
 mod engine;
 mod model_schema;
 mod permissions;
+mod presentation;
 mod record;
 mod recorder;
 mod run;

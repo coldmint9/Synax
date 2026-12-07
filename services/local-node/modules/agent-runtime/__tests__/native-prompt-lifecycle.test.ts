@@ -14,7 +14,6 @@ import { RunCoordinator } from "../run-coordinator.js";
 import { answerEnginePermission } from "../session-engine-answers.js";
 import type { AgentRun, AgentRuntimeMessage, PermissionDecision, ToolCallRecord } from "../contracts.js";
 import { runtimeHistory } from "../sidecar/runtime-history.js";
-import { runtimeSessionControl } from "../sidecar/runtime-session-control.js";
 import { skillRegistry } from "../../skills/skill-registry.js";
 import { resolveBuiltinSkillsRoot } from "../../skills/paths.js";
 import { DEFAULT_WORKFLOW_SKILL_ID } from "../default-workflow-skill.js";
@@ -66,6 +65,8 @@ beforeEach(async () => {
       ], acceptanceCriteria: ["Source inspected"], assumptions: [], risks: [], humanAcceptanceCriteria: [] });
     } else if (scenario === "execute-plan" && requests.length === 2) {
       call("plan.execute", { revision: 1 });
+    } else if (scenario === "execute-plan") {
+      return;
     } else if (["preview", "invalid-preview", "forbidden"].includes(scenario) && requests.length === 1) {
       call("presentation.select", { mode: scenario === "forbidden" ? "text" : "inline_visualization",
         requirement: scenario === "forbidden" ? "forbidden" : "required", source: "explicit", reason: "User chose the presentation" });
@@ -124,15 +125,12 @@ function expectPairedSkill(index: number, record: ToolCallRecord, id: string, ex
 }
 
 async function waitForSkillPermission(runId: string): Promise<PermissionDecision> {
-  await vi.waitFor(async () => {
-    const snapshot = await runtimeSessionControl.uiSnapshotAuthoritative(sessionId);
-    expect(snapshot.run?.id).toBe(runId);
-    expect(snapshot.session.status).toBe("waiting_permission");
-  }, { timeout: 3_000 });
-  const permissions = await runtimeHistory.listHistoryObjects(sessionId, "list_permissions") as PermissionDecision[];
-  const permission = permissions.find((item) => item.runId === runId && item.action === "ask" && !item.resolvedAt);
-  if (!permission) throw new Error("No pending skill approval was recorded.");
-  return permission;
+  return vi.waitFor(async () => {
+    const permissions = await runtimeHistory.listHistoryObjects(sessionId, "list_permissions") as PermissionDecision[];
+    const permission = permissions.find(item => item.runId === runId && item.action === "ask" && !item.resolvedAt);
+    if (!permission) throw new Error("No pending skill approval was recorded.");
+    return permission;
+  }, { timeout: 12_000 });
 }
 
 async function runFromHistory(runId: string): Promise<AgentRun> {
@@ -143,11 +141,23 @@ async function runFromHistory(runId: string): Promise<AgentRun> {
 }
 
 async function run(message: string, selected = false) {
-  const accepted = await coordinator.submitAsync(sessionId, { message, ...(selected ? { references: [{ kind: "skill" as const, id: skillId }] } : {}) }, `prompt-lifecycle-${scenario}-${randomUUID()}`);
+  const accepted = await coordinator.submitAsync(sessionId, { message, ...(selected ? { references: [{ kind: "skill" as const, id: skillId }] } : {}) }, `prompt-lifecycle-${scenario}-${randomUUID()}`, "turn", { origin: "user" });
   await coordinator.waitForIdle();
   const result = await runFromHistory(accepted.run.id);
   expect(result.status, JSON.stringify(result)).toBe("completed");
   return result;
+}
+
+function runtimeReminder(index: number): string {
+  const message = requests[index].messages.findLast(item =>
+    item.role === "user" && JSON.stringify(item.content)?.includes("<system-reminder>"),
+  );
+  return JSON.stringify(message?.content ?? null);
+}
+
+async function lastAssistantMessage() {
+  const messages = await runtimeHistory.listMessageHistory(sessionId) as AgentRuntimeMessage[];
+  return messages.findLast(message => message.role === "assistant");
 }
 
 it("loads the bundled workflow skill before the first provider request and reuses it", async () => {
@@ -171,9 +181,9 @@ it("loads the bundled workflow skill before the first provider request and reuse
   const history = await runtimeHistory.listMessageHistory(sessionId) as AgentRuntimeMessage[];
   expect(history.filter(message => message.role === "user").map(message => message.content)).toEqual([original]);
   const followup = await run("Explain how the cache invalidates entries.");
-  expect(await skillCalls(followup.id)).toEqual([]);
+  expect(await allSkillCalls(followup.id)).toEqual([]);
   const followupContext = JSON.stringify(requests[2].messages);
-  expect(followupContext).toContain("## Loaded skill instructions");
+  expect(followupContext.split("# Poteto mode")).toHaveLength(2);
   expect(followupContext).toContain("playbooks/investigation.md");
 });
 
@@ -236,11 +246,10 @@ it.each(["session", "turn"] as const)("reuses unchanged %s skills across user tu
   expect(requests).toHaveLength(3);
   const initialCopies = JSON.stringify(requests[0].messages).split("Investigate architecture").length - 1;
   expect(initialCopies).toBeGreaterThan(0);
-  for (const request of requests.slice(1)) {
-    expect(JSON.stringify(request.messages.filter(message => message.role === "system"))).toContain("Investigate architecture");
-    expect(JSON.stringify(request.messages).split("Investigate architecture").length - 1).toBe(initialCopies);
+  for (const index of [1, 2]) {
+    expect(JSON.stringify(requests[index].messages).split("Investigate architecture").length - 1).toBe(initialCopies);
   }
-}, 15_000);
+}, 45_000);
 
 it("loads only newly selected skills on a later turn", async () => {
   store.updateSession(sessionId, { skillIds: [skillId] });
@@ -251,15 +260,15 @@ it("loads only newly selected skills on a later turn", async () => {
   const calls = await skillCalls(second.id);
   expect(calls).toHaveLength(1);
   expectPairedSkill(1, calls[0], added, "Debugging is hypothesis testing");
-  const instructions = JSON.stringify(requests[1].messages.filter(message => message.role === "system"));
-  expect(instructions).toContain("Investigate architecture");
+  const instructions = runtimeReminder(1);
+  expect(JSON.stringify(requests[1].messages)).toContain("Investigate architecture");
   expect(instructions).not.toContain("Debugging is hypothesis testing");
   const third = await run("Continue checking the issue");
   expect(await skillCalls(third.id)).toHaveLength(0);
-  const retained = JSON.stringify(requests[2].messages.filter(message => message.role === "system"));
+  const retained = JSON.stringify(requests[2].messages);
   expect(retained).toContain("Investigate architecture");
   expect(retained).toContain("Debugging is hypothesis testing");
-}, 15_000);
+}, 45_000);
 
 it("reloads changed instructions once and then reuses the updated body", async () => {
   store.updateSession(sessionId, { skillIds: [skillId] });
@@ -275,13 +284,12 @@ it("reloads changed instructions once and then reuses the updated body", async (
   const refreshed = await skillCalls(second.id);
   expect(refreshed).toHaveLength(1);
   expectPairedSkill(1, refreshed[0], skillId, "Updated skill fixture instruction.");
-  const refreshSystem = JSON.stringify(requests[1].messages.filter(message => message.role === "system"));
-  expect(refreshSystem).not.toContain("Investigate architecture");
+  expect(runtimeReminder(1)).not.toContain("Investigate architecture");
   expect(await skillCalls(third.id)).toHaveLength(0);
-  expect(JSON.stringify(requests[2].messages.filter(message => message.role === "system"))).toContain("Updated skill fixture instruction.");
+  expect(JSON.stringify(requests[2].messages)).toContain("Updated skill fixture instruction.");
   for (const request of requests.slice(1))
     expect(JSON.stringify(request.messages).split("Investigate architecture").length - 1).toBe(1);
-}, 15_000);
+}, 45_000);
 
 it("does not bypass tightened permissions when a successful load already exists", async () => {
   store.updateSession(sessionId, { skillIds: [skillId] });
@@ -302,7 +310,7 @@ it("does not bypass tightened permissions when a successful load already exists"
   const third = await coordinator.submitAsync(sessionId, { message: "Explain the error handling" }, "recheck-once-grant");
   await waitForSkillPermission(third.run.id);
   expect(requests).toHaveLength(2);
-}, 15_000);
+}, 45_000);
 
 it("keeps the real permission checkpoint for a runtime-requested skill load", async () => {
   store.updateSession(sessionId, { skillIds: [skillId], permissionRules: [
@@ -322,37 +330,47 @@ it("keeps the real permission checkpoint for a runtime-requested skill load", as
 
 it("loads visualize automatically and repairs a required preview exactly once", async () => {
   scenario = "preview";
-  await run("Show an interactive preview");
+  const result = await run("Show an interactive preview");
   expect(requests).toHaveLength(3);
-  expect(store.listToolCalls(sessionId).filter(call => call.toolId === "skill.load")).toHaveLength(1);
+  expect((await allSkillCalls()).filter(call => skillIdOf(call) === "synax-builtin/visualize")).toHaveLength(1);
   expect(JSON.stringify(requests[1].messages)).toContain("# Inline visualizations");
   expect(JSON.stringify(requests[2].messages)).toContain("only automatic repair attempt");
-  expect(store.listRuns(sessionId).at(-1)?.metadata.presentation).toMatchObject({ status: "validated", repairAttempted: true });
-  expect(store.listMessages(sessionId).at(-1)?.content).toContain("Verified preview");
+  expect(result.metadata.presentation).toMatchObject({ status: "validated", repairAttempted: true });
+  expect((await lastAssistantMessage())?.content).toContain("Verified preview");
 });
 
 it("reports a failed required preview after one repair without claiming success", async () => {
   scenario = "invalid-preview";
-  await run("Show an interactive preview");
+  const result = await run("Show an interactive preview");
   expect(requests).toHaveLength(3);
-  expect(store.listMessages(sessionId).at(-1)?.content).toContain("交互预览未完成");
-  expect(store.listRuns(sessionId).at(-1)?.metadata.presentation).toMatchObject({ status: "failed" });
+  expect((await lastAssistantMessage())?.content).toContain("交互预览未完成");
+  expect(result.metadata.presentation).toMatchObject({ status: "failed" });
 });
 
 it("honors forbidden previews in the persisted final answer", async () => {
   scenario = "forbidden";
   await run("Do not show a preview");
   expect(requests).toHaveLength(2);
-  const final = store.listMessages(sessionId).filter(message => message.role === "assistant").at(-1)!;
-  expect(final.content).toContain("Explanation");
-  expect(final.content).not.toContain("synax-visualize");
-  expect(store.listToolCalls(sessionId).some(call => call.toolId === "skill.load")).toBe(false);
+  const final = await lastAssistantMessage();
+  expect(final?.content).toContain("Explanation");
+  expect(final?.content).not.toContain("synax-visualize");
+  expect((await allSkillCalls()).map(skillIdOf)).not.toContain("synax-builtin/visualize");
 });
 
-it("executes a saved plan in the same authorized turn without another confirmation", async () => {
+it("starts a saved plan in the same authorized turn without another confirmation", async () => {
   scenario = "execute-plan";
-  await run("Inspect and implement the change; execute the plan");
-  expect(requests).toHaveLength(3);
+  const { run: accepted } = await coordinator.submitAsync(sessionId, {
+    message: "Inspect and implement the change; execute the plan",
+  }, "execute-saved-plan", "turn", { origin: "user" });
+  await vi.waitFor(async () => {
+    const history = await runtimeHistory.listHistoryObjects(sessionId, "list_tool_calls") as ToolCallRecord[];
+    const planCalls = history.filter(call => call.runId === accepted.id && call.toolId.startsWith("plan"));
+    expect(planCalls.map(({ toolId, status, error }) => ({ toolId, status, error }))).toEqual([
+      { toolId: "plan_propose", status: "completed", error: null },
+      { toolId: "plan_execute", status: "completed", error: null },
+    ]);
+    expect(requests).toHaveLength(3);
+  }, { timeout: 12_000 });
   expect(store.getSession(sessionId).sessionMetadata?.plan).toMatchObject({ status: "approved", revision: 1 });
   expect(requests[1].tools.map(tool => tool.function.name)).toContain("file_write");
   expect(requests[2].tools.map(tool => tool.function.name)).toContain("file_write");

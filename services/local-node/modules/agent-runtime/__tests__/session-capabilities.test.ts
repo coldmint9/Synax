@@ -124,6 +124,7 @@ describe('session MCP capabilities', () => {
       profileId: 'synax',
       prompt: 'Capability projection',
       permissionTier: 'unrestricted',
+      mcpServerIds: [],
     });
     const capabilities = resolveSessionCapabilities(session.id);
     const summary = capabilities.mcp.servers.find(

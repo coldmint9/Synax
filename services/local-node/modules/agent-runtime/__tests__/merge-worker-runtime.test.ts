@@ -6,7 +6,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { updateGlobalConfig } from '../../../infrastructure/runtime/config/config-store.js';
 import { DATA_ROOT } from '../../../infrastructure/runtime/env.js';
-import { resetAgentRuntimeFixtures } from './agent-runtime-fixtures.js';
+import { modelToolCalls, resetAgentRuntimeFixtures } from './agent-runtime-fixtures.js';
 import { agentRuntimeStore as store } from '../session-store.js';
 import { agentSessionRuntime } from '../session-runtime.js';
 import { ensureSynaxAgentRegistered } from '../synax/index.js';
@@ -14,6 +14,9 @@ import { runCoordinator } from '../run-coordinator.js';
 import { conversationGitService } from '../conversation-git/service.js';
 import { sessionLiveBus } from '../session-live-bus.js';
 import { runtimeFacade } from '../sidecar/runtime-facade.js';
+import { selectV3TestHistory } from '../../../../test-fixtures/rust-runtime.js';
+
+selectV3TestHistory();
 
 type Message = { role: string; content: unknown; tool_call_id?: string; tool_calls?: Array<{ id: string; function: { name: string } }> };
 let root: string;
@@ -66,7 +69,7 @@ beforeEach(async () => {
       const input = JSON.parse(body) as { messages: Message[]; tools: Array<{ function: { name: string } }> };
       const names = input.tools?.map(tool => tool.function.name) ?? [];
       const child = names.some(name => name.startsWith('git_merge_worker_'));
-      const toolMessages = input.messages.filter(message => message.role === 'tool');
+      const toolMessages = input.messages.filter(message => message.role === 'tool' && !message.tool_call_id?.startsWith('turn_skill_'));
       const results = toolMessages.map(message => decode(message.content));
       if (child) childToolSets.push(names);
       else parentToolResults.push(...results);
@@ -129,10 +132,10 @@ it.each(['1', '0'])('resolves the candidate through the native batched flow (in 
   await store.hydrateSession(sessionId, true);
   const [task] = await conversationGitService.list(sessionId);
   await store.hydrateSession(task.execution!.childSessionId!, true);
-  const calls = store.listToolCalls(task.execution!.childSessionId!);
+  const calls = await modelToolCalls(task.execution!.childSessionId!);
   expect(task.mr.status, JSON.stringify(calls.map(call => ({ tool: call.toolId, error: call.error })))).toBe('merged');
   expect(task.execution?.status).toBe('completed');
-  expect(calls.map(call => call.toolId)).toEqual(['git.merge.worker.next', 'git.merge.worker.resolveBatch']);
+  expect(calls.map(call => call.toolId)).toEqual(['git_merge_worker_next', 'git_merge_worker_resolveBatch']);
   expect(git('show', 'integration:app.ts') + '\n').toBe(resolution);
   expect(git('show', 'main:helper.ts')).toContain('false');
   expect(JSON.stringify(parentToolResults)).not.toContain('export const behavior');
@@ -180,7 +183,7 @@ it.each(['1', '0'])('executes the real Git resolution in a scoped child and rend
     expect(events.length).toBeGreaterThan(1);
     
     expect(JSON.stringify(parentToolResults)).not.toContain('export const behavior');
-    expect(store.listToolCalls(sessionId).map(call => call.toolId)).toEqual(['git.merge.create']);
+    expect((await modelToolCalls(sessionId)).map(call => call.toolId)).toEqual(['git_merge_create']);
   } finally { release(); }
 }, 120_000);
 

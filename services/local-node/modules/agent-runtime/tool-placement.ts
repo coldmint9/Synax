@@ -10,6 +10,7 @@ import {
   staticHostToolNames,
 } from "../../../tool-host/static-catalog.js";
 import { toModelToolName } from "./loop-ai-tools.js";
+import { conversationMergeWorkerProfile } from "./conversation-git/worker-profile.js";
 
 
 export type ToolPlacement = "kernel" | "host" | "authority" | "client";
@@ -127,6 +128,9 @@ export const TOOL_PLACEMENTS: Readonly<Record<string, ToolPlacementSpec>> = {
   "git.merge.propose": authority(),
   "git.merge.read": authority(),
   "git.merge.resume": authority(),
+  ...Object.fromEntries(
+    conversationMergeWorkerProfile.allowedCapabilities.map(id => [id, authority("workspace")]),
+  ),
   
   "git.pr.read": authority(),
   "goal.update": authority(),
@@ -287,6 +291,7 @@ export const CONDITIONAL_TOOL_IDS: ReadonlySet<string> = new Set(["file.generate
 export const PROVIDER_TOOL_IDS: ReadonlySet<string> = new Set([
   "computer.use",
   ...BROWSER_TOOLS.map(({ name }) => browserToolId(name)),
+  ...conversationMergeWorkerProfile.allowedCapabilities,
 ]);
 
 

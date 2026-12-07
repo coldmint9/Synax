@@ -35,8 +35,9 @@ describe('bashTool', () => {
 
     it('advertises a timeoutMs window the caller can raise', () => {
       const schema = bashTool.inputSchema!;
-      expect(schema.safeParse({ command: 'echo hi', timeoutMs: 999 }).success).toBe(false);
-      expect(schema.safeParse({ command: 'echo hi', timeoutMs: 600_001 }).success).toBe(false);
+      expect(schema.safeParse({ command: 'echo hi', timeoutMs: 999 }).success).toBe(true);
+      expect(schema.safeParse({ command: 'echo hi', timeoutMs: 600_001 }).success).toBe(true);
+      expect(schema.safeParse({ command: 'echo hi', timeoutMs: 1.5 }).success).toBe(false);
       expect(schema.safeParse({ command: 'echo hi', timeoutMs: 120_000 }).success).toBe(true);
     });
 

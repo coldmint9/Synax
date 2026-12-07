@@ -532,15 +532,25 @@ describe("control tools that need the active run step", () => {
         {
           type: "step_started",
           step: {
-            id: "step-live",
+            id: "step-previous",
             runId: "run-1",
             sessionId: "session-1",
             index: 1,
             status: "running",
           },
         },
+        {
+          type: "step_started",
+          step: {
+            id: "step-live",
+            runId: "run-1",
+            sessionId: "session-1",
+            index: 2,
+            status: "running",
+          },
+        },
       ],
-      completedStepIds: [],
+      completedStepIds: ["step-previous"],
     };
     vi.spyOn(runtimeFacade, "uiSnapshotAuthoritative").mockResolvedValue(
       snapshot as never,

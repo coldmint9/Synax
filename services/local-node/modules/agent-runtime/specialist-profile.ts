@@ -12,7 +12,6 @@ import {
   capabilityCategorySchema,
   internalGateSchema,
   permissionOverridesSchema,
-  permissionTierSchema,
   thinkingModeSchema,
 } from "./contracts.js";
 import {
@@ -347,11 +346,7 @@ export function buildSpecialistChildInput(
   const writes = snapshot.capabilities.some((capability) =>
     WRITE_CAPABILITIES.includes(capability),
   );
-  const tier = parse(
-    permissionTierSchema.optional(),
-    parent.sessionMetadata?.permissionTier,
-  );
-  const permissionTier = writes ? "auto" : (tier ?? "auto");
+  const permissionTier = "auto" as const;
   const permissionOverrides = {
     ...parse(
       permissionOverridesSchema.optional(),

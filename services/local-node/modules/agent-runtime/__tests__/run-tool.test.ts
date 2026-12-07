@@ -114,7 +114,7 @@ describe("run registry input failures", () => {
     { name: "blank source", args: { language: "node", source: " " } },
     { name: "detached shell", args: { language: "sh", source: "sleep 1 &" } },
     { name: "NUL token", args: { argv: ["cat", "\0"] } },
-    { name: "invalid timeout", args: { argv: ["echo"], timeoutMs: 0 } },
+    { name: "invalid timeout", args: { argv: ["echo"], timeoutMs: 1.5 } },
   ])("returns a correlated failed receipt for $name before permission or execution", async ({ args }) => {
     const execute = stubExecution();
     const options = invocationOptions();

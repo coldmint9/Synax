@@ -49,6 +49,14 @@ const SESSION_COLLECTION_SEGMENTS = new Set([
   'background-tasks',
 ]);
 
+async function missingSessionProjection(sessionId: string) {
+  if (await runtimeSessionControl.sessionExistence(sessionId) === "deleted") {
+    projectionBackoff.remember(sessionId);
+    return new AgentNotFoundError(sessionId);
+  }
+  return new AgentProjectionUnavailableError(sessionId);
+}
+
 agentRuntimeRoutes.use('*', async (c, next) => {
   if (!matchedRoutes(c).some(route => route.method !== 'ALL')) return next();
   
@@ -88,7 +96,12 @@ agentRuntimeRoutes.use('*', async (c, next) => {
     await next();
     if (id) await agentRuntimeStore.flushSession(id);
     else if (c.req.method !== 'GET') await agentRuntimeStore.flush();
-  } catch (error) { return runtimeError(c, error); }
+  } catch (error) {
+    if (id && error instanceof RuntimeSidecarError && error.code === "PROJECTION_MISSING") {
+      return runtimeError(c, await missingSessionProjection(id));
+    }
+    return runtimeError(c, error);
+  }
 });
 
 
@@ -99,6 +112,7 @@ agentRuntimeRoutes.route("/", sessionCollectionsRoutes);
 
 for (const route of ["/sessions/:sessionId", "/sessions/:sessionId/*"]) {
   agentRuntimeRoutes.use(route, async (c, next) => {
+    if (!matchedRoutes(c).some(route => route.method !== "ALL")) return next();
     if (c.req.method === 'POST' && c.req.path.endsWith('/delete-permanently')) return next();
     
     if (c.req.method === 'POST' && c.req.path.endsWith('/repair')) return next();
@@ -131,12 +145,7 @@ for (const route of ["/sessions/:sessionId", "/sessions/:sessionId/*"]) {
             error.code === "PROJECTION_MISSING"
           ) {
             
-            const existence = await runtimeSessionControl.sessionExistence(id);
-            if (existence === "deleted") {
-              projectionBackoff.remember(id);
-              return runtimeError(c, new AgentNotFoundError(id));
-            }
-            return runtimeError(c, new AgentProjectionUnavailableError(id));
+            return runtimeError(c, await missingSessionProjection(id));
           }
           if (
             error instanceof RuntimeSidecarError &&

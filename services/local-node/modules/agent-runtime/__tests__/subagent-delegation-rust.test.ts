@@ -6,14 +6,17 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { updateGlobalConfig } from "../../../infrastructure/runtime/config/config-store.js";
 import { DATA_ROOT } from "../../../infrastructure/runtime/env.js";
 import { RunCoordinator, runCoordinator } from "../run-coordinator.js";
+import { readPersistedSubagentResult } from "../subagent-orchestrator.js";
 import { agentSessionRuntime } from "../session-runtime.js";
 import { agentRuntimeStore as store } from "../session-store.js";
 import { ensureSynaxAgentRegistered } from "../synax/index.js";
-import { resetAgentRuntimeFixtures } from "./agent-runtime-fixtures.js";
+import { modelToolCalls, resetAgentRuntimeFixtures } from "./agent-runtime-fixtures.js";
 import { subagentTemplates } from "../subagent-templates.js";
 import { businessStore } from "../../../infrastructure/persistence/business-store.js";
-import { getRunRealtimeChannel } from "../run-realtime-channel.js";
-import type { RuntimeStreamRecord } from "../runtime-journal.js";
+import { runtimeSessionControl } from "../sidecar/runtime-session-control.js";
+import { selectV3TestHistory } from "../../../../test-fixtures/rust-runtime.js";
+
+selectV3TestHistory();
 
 let root: string;
 let provider: http.Server;
@@ -39,9 +42,9 @@ slowChild = new Promise<void>(resolve => { releaseSlowChild = resolve; });
   provider = http.createServer(async (request, response) => {
     let body = "";
     for await (const chunk of request) body += chunk;
-    const { messages } = JSON.parse(body) as { messages: Array<{ role: string; content: unknown }> };
+    const { messages } = JSON.parse(body) as { messages: Array<{ role: string; content: unknown; tool_call_id?: string }> };
     const child = messages.some(message => message.role === "user" && JSON.stringify(message.content).includes("CHILD_WRITE_TASK"));
-    const results = messages.filter(message => message.role === "tool");
+    const results = messages.filter(message => message.role === "tool" && !message.tool_call_id?.startsWith("turn_skill_"));
     if (child) childRequests++;
     else parentResults.push(...results.map(message => String(message.content)));
     if (child && scenario === "fail") {
@@ -84,9 +87,16 @@ if (child && scenario === "slow" && results.length === 0) await slowChild;
 });
 
 afterEach(async () => {
+  releaseSlowChild();
   if (sessionId) {
+    const children = store.getSession(sessionId).childSessionIds;
+    for (const id of children) await runCoordinator.interrupt(id, "Test cleanup");
     await coordinator?.interrupt(sessionId, "Test cleanup");
-    for (const id of store.getSession(sessionId).childSessionIds) await runCoordinator.interrupt(id, "Test cleanup");
+    await vi.waitFor(() => {
+      for (const id of children) {
+        expect(readPersistedSubagentResult(id)?.metadata?.completedAt).toEqual(expect.any(String));
+      }
+    }, { timeout: 15000 });
   }
   await coordinator?.waitForIdle();
   await runCoordinator.waitForIdle();
@@ -108,9 +118,11 @@ it.each(["1", "0"])("executes a delegated writer and lets the parent verify in t
   expect(store.getSession(childId)).toMatchObject({ status: "completed", activeRunId: null, resultSummary: "CHILD_FINISHED" });
   expect(await readFile(path.join(root, "child.txt"), "utf8")).toBe("CHILD_ARTIFACT");
   expect(parentResults.some(result => result.includes("CHILD_FINISHED"))).toBe(true);
-  expect(store.listToolCalls(sessionId)).toEqual(expect.arrayContaining([
-    expect.objectContaining({ toolId: "subagent.delegate", status: "completed" }),
-    expect.objectContaining({ toolId: "bash", status: "completed", outputRef: expect.objectContaining({ stdout: "CHILD_ARTIFACT", exitCode: 0 }) }),
+  expect(await modelToolCalls(sessionId)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ toolId: "subagent_delegate", status: "completed" }),
+    expect.objectContaining({ toolId: "bash", status: "completed", outputRef: expect.objectContaining({
+      result: expect.objectContaining({ stdout: "CHILD_ARTIFACT", exitCode: 0 }),
+    }) }),
   ]));
   expect(store.listRuns(childId)).toHaveLength(1);
 }, 60_000);
@@ -122,9 +134,11 @@ it("reports a failed child and releases its write slot before the parent continu
   expect(store.getRun(accepted.run.id).status).toBe("completed");
   const [childId] = store.getSession(sessionId).childSessionIds;
   expect(store.getSession(childId)).toMatchObject({ status: "failed", activeRunId: null });
-  expect(store.listToolCalls(sessionId)).toEqual(expect.arrayContaining([
-    expect.objectContaining({ toolId: "subagent.delegate", status: "failed", outputRef: expect.objectContaining({ status: "failed" }) }),
-    expect.objectContaining({ toolId: "bash", status: "completed", outputRef: expect.objectContaining({ stdout: "PARENT_CONTINUED" }) }),
+  expect(await modelToolCalls(sessionId)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ toolId: "subagent_delegate", status: "failed", outputRef: expect.objectContaining({ status: "failed" }) }),
+    expect.objectContaining({ toolId: "bash", status: "completed", outputRef: expect.objectContaining({
+      result: expect.objectContaining({ stdout: "PARENT_CONTINUED" }),
+    }) }),
   ]));
 }, 30_000);
 
@@ -149,11 +163,11 @@ it("keeps a delegated child running when the parent is interrupted, until the ch
   expect(store.getSession(childId).activeRunId).toBeTruthy();
   
   await coordinator.interrupt(sessionId, "Stop the parent turn");
-  await coordinator.waitForIdle();
+  await coordinator.waitForSessionIdle(sessionId);
   expect(coordinator.isActive(sessionId)).toBe(false);
   expect(runCoordinator.isActive(childId)).toBe(true);
   expect(store.getSession(childId).sessionMetadata?.runtimeControl ?? null).toBeNull();
-  expect(store.listToolCalls(sessionId).some(call => call.toolId === "bash")).toBe(false);
+  expect((await modelToolCalls(sessionId)).some(call => call.toolId === "bash")).toBe(false);
   
   await runCoordinator.interrupt(childId, "Stop the subagent");
   await runCoordinator.waitForIdle();
@@ -167,13 +181,12 @@ it("lets an interrupted parent's delegated child finish and record its own resul
  await vi.waitFor(() => expect(childRequests).toBe(1), { timeout: 15_000 });
  const [childId] = store.getSession(sessionId).childSessionIds;
  await coordinator.interrupt(sessionId, "Stop the parent turn");
- await coordinator.waitForIdle();
+ await coordinator.waitForSessionIdle(sessionId);
  
  expect(store.getSession(sessionId).activeRunId).toBeNull();
- const [receipt] = store.listToolCalls(sessionId);
- expect(receipt).toMatchObject({ toolId: "subagent.delegate" });
- expect(String(receipt.error)).toContain(childId);
- expect(String(receipt.error)).toContain("keeps running independently");
+ const receipt = (await modelToolCalls(sessionId)).find(call => call.toolId === "subagent_delegate");
+ expect(receipt).toMatchObject({ toolId: "subagent_delegate" });
+ expect(receipt?.status).toBe("running");
  expect(store.getSession(childId).activeRunId).toBeTruthy();
 
  
@@ -183,35 +196,19 @@ it("lets an interrupted parent's delegated child finish and record its own resul
  expect(store.getSession(childId)).toMatchObject({ status: "completed", activeRunId: null, resultSummary: "CHILD_FINISHED" });
  }, { timeout: 20_000 });
  expect(store.getSession(sessionId).activeRunId).toBeNull();
+ expect((await modelToolCalls(sessionId)).some(call => call.toolId === "bash")).toBe(false);
  }, 60_000);
 
 it.each(["1", "0"])("streams the delegation start before the child produces any output (in process: %s)", async (inProcess) => {
   vi.stubEnv("SYNAX_AGENT_SESSION_IN_PROCESS", inProcess);
   scenario = "hang";
   const accepted = await coordinator.submitAsync(sessionId, { message: "Delegate and verify" }, "delegate-start");
-  const channel = getRunRealtimeChannel(sessionId, accepted.run.id);
-  expect(channel).toBeDefined();
-  const controller = new AbortController();
-  const records: RuntimeStreamRecord[] = [];
-  const observing = (async () => {
-    for await (const record of channel!.subscribe(0, controller.signal)) records.push(record);
-  })();
-  try {
-    
-    await vi.waitFor(() => expect(childRequests).toBe(1), { timeout: 15_000 });
-    const start = records.find(record => record.chunk.type === "tool_call" &&
-      record.chunk.toolCall.toolId === "subagent.delegate" && record.chunk.toolCall.status === "running");
-    expect(start, "the run stream must carry the start while the delegate is blocked").toBeDefined();
-    if (!start || start.chunk.type !== "tool_call") throw new Error("Missing delegation start");
-    expect(start.chunk.toolCall).toMatchObject({
-      sessionId, runId: accepted.run.id,
-      inputRef: expect.objectContaining({ prompt: "CHILD_WRITE_TASK: create child.txt and report completion." }),
-      endedAt: null, outputRef: null,
-    });
-    expect(records.some(record => record.chunk.type === "tool_result")).toBe(false);
+  await vi.waitFor(async () => {
+    expect(childRequests).toBe(1);
+    const tail = await runtimeSessionControl.sessionTail({ sessionId, runId: accepted.run.id, after: 0, textAfter: 0 });
+    expect(tail.events).toContainEqual(expect.objectContaining({ kind: "tool_call", payload: expect.objectContaining({
+      toolCall: expect.objectContaining({ toolId: "subagent_delegate", status: "running", sessionId, runId: accepted.run.id, endedAt: null }),
+    }) }));
     expect(store.getRun(accepted.run.id).status).toBe("running");
-  } finally {
-    controller.abort();
-    await observing;
-  }
+  }, { timeout: 15_000 });
 }, 30_000);

@@ -97,7 +97,7 @@ describe("recoverRuntime", () => {
     const control = await runtimeFacade.controlState(sessionId) as { runtimeControl?: { state?: string } };
     expect(control.runtimeControl ?? null).toBeNull();
     const settled = await runtimeFacade.uiSnapshotAuthoritative(sessionId);
-    expect(settled.session.status).toBe("interrupted");
+    expect(settled.session.status).toBe("completed");
     expect((settled.session.sessionMetadata as { runtimeControl?: unknown } | undefined)?.runtimeControl ?? null).toBeNull();
   });
 
@@ -128,7 +128,7 @@ describe("recoverRuntime", () => {
     expect(control.runtimeControl ?? null).toBeNull();
   });
 
-  it("clears a stop fence whose run id no longer matches anything", async () => {
+  it("clears a stop fence for a run that already completed", async () => {
     const sessionId = agentSessionRuntime.create(plannerSessionInput).id;
     const run = await admitActiveFixtureRun(sessionId, "Ask which file");
     await runtimeFacade.finishExecution(sessionId, {
@@ -153,7 +153,7 @@ describe("recoverRuntime", () => {
     const control = await runtimeFacade.controlState(sessionId) as { runtimeControl?: unknown };
     expect(control.runtimeControl ?? null).toBeNull();
     const settled = await runtimeFacade.uiSnapshotAuthoritative(sessionId);
-    expect(settled.session.status).toBe("interrupted");
+    expect(settled.session.status).toBe("completed");
     expect((settled.session.sessionMetadata as { runtimeControl?: unknown } | undefined)?.runtimeControl ?? null).toBeNull();
   });
 

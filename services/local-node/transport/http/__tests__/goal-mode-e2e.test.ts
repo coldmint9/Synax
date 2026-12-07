@@ -5,7 +5,6 @@ import { resetAgentRuntimeFixtures } from "../../../modules/agent-runtime/__test
 import { agentSessionRuntime } from "../../../modules/agent-runtime/session-runtime.js";
 import { agentRuntimeStore } from "../../../modules/agent-runtime/session-store.js";
 import { ensureSynaxAgentRegistered } from "../../../modules/agent-runtime/synax/index.js";
-import { setFlowAgentToolHandler } from "../../../modules/agent-runtime/tools/flow-tools.js";
 
 
 
@@ -159,7 +158,6 @@ describe("workflow acceptance end to end", () => {
     fixture.baseUrl = `http://127.0.0.1:${(provider.address() as { port: number }).port}/v1`;
   });
   afterEach(async () => {
-    setFlowAgentToolHandler(null);
     if (deliveryFixtureDir) await rm(deliveryFixtureDir, { recursive: true, force: true });
     deliveryFixtureDir = undefined;
     vi.unstubAllEnvs();
@@ -276,35 +274,22 @@ describe("workflow acceptance end to end", () => {
     expect(JSON.stringify(calls)).toContain("Acceptance still has actionable work");
   }, 60_000);
 
-  it("rejects an early Flow delivery and accepts a checked result from the executor", async () => {
-    const staged = vi.fn().mockResolvedValueOnce({
-      ok: true, result: { stored: true, outcome: "partial", missingChecks: ["version"] },
-    }).mockResolvedValue({
-      ok: true, result: { stored: true, outcome: "done" },
-    });
-    setFlowAgentToolHandler(staged);
-    const deliver = (checks: unknown[]): Reply => ({ tool: "flow.result", args: {
-      outcome: "done", conclusion: "Verified the manifest version.", checks,
-    } });
-    script = [
-      deliver([]),
-      readManifest,
-      { text: "The Flow result can be skipped." },
-      deliver([{ id: "version", command: "Read package.json", status: "passed", outputTail: "Observed the version field." }]),
-      { text: "Delivered the verified Flow result." },
-    ];
+  it("lets the Flow executor return a checked answer without the retired delivery tool", async () => {
+    const answer = "Verified the manifest version.";
+    script = [readManifest, { text: answer }];
     const { session } = await startTurn("Confirm the manifest version.", {
       mode: "chat",
       flow: { role: "executor", channelId: "fixture-channel", threadId: "fixture-thread", requiredChecks: ["version"] },
     });
     const result = await waitFor(session.id, () => snapshot(session.id), settled, "Flow executor settled");
     expect(result.run?.stopReason).toBe("completed");
-    await expectFinalAnswer(session.id, "Delivered the verified Flow result.");
-    expect(staged).toHaveBeenCalledTimes(2);
-    expect(calls).toHaveLength(5);
-    const prompts = JSON.stringify(calls);
-    expect(prompts).toContain("Deliver the outcome and check evidence through flow.result");
-    expect(prompts).toContain("Flow required checks are missing or have not passed");
+    await expectFinalAnswer(session.id, answer);
+    expect(calls).toHaveLength(2);
+    for (const request of calls) {
+      expect(request.tools?.map(tool => tool.function.name)).not.toContain("flow_result");
+    }
+    const resultMessage = calls[1].messages.find(message => message.role === "tool");
+    expect(JSON.stringify(resultMessage?.content)).toContain("version");
   }, 60_000);
 
   it("defines the done-condition, continues on its own, and stops when done with evidence", async () => {

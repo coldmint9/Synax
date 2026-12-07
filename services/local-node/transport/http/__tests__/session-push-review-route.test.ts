@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ review: vi.fn(), push: vi.fn() }));
-vi.mock('../../../modules/agent-runtime/session-git-commit.js', () => ({
+vi.mock(import('../../../modules/agent-runtime/session-git-commit.js'), async importOriginal => ({
+  ...await importOriginal(),
   commitSessionWorkspace: vi.fn(), listSessionWorkspaceCommits: mocks.review, pushSessionWorkspace: mocks.push,
 }));
 import { agentRuntimeRoutes } from '../agent-runtime/index.js';

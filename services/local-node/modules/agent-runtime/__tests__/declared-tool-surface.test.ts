@@ -66,7 +66,6 @@ describe("declared tool surface", () => {
       "design.read",
       "design.transition",
       "design.write",
-      "file.generate",
       "media.generate",
       "media.speak",
       "media.transcribe",

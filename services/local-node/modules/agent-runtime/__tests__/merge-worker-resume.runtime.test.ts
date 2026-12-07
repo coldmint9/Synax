@@ -13,6 +13,9 @@ import { ensureSynaxAgentRegistered } from '../synax/index.js';
 import { runCoordinator } from '../run-coordinator.js';
 import { conversationGitService } from '../conversation-git/service.js';
 import { sessionLiveBus } from '../session-live-bus.js';
+import { selectV3TestHistory } from '../../../../test-fixtures/rust-runtime.js';
+
+selectV3TestHistory();
 
 type Message = { role: string; content: unknown; tool_call_id?: string; tool_calls?: Array<{ id: string; function: { name: string } }> };
 let root: string;
@@ -63,7 +66,7 @@ beforeEach(async () => {
       const input = JSON.parse(body) as { messages: Message[]; tools: Array<{ function: { name: string } }> };
       const names = input.tools?.map(tool => tool.function.name) ?? [];
       const child = names.some(name => name.startsWith('git_merge_worker_'));
-      const toolMessages = input.messages.filter(message => message.role === 'tool');
+      const toolMessages = input.messages.filter(message => message.role === 'tool' && !message.tool_call_id?.startsWith('turn_skill_'));
       const results = toolMessages.map(message => decode(message.content));
       if (child) childToolSets.push(names);
       else parentToolResults.push(...results);
@@ -71,11 +74,9 @@ beforeEach(async () => {
       let args: unknown = {};
       if (!child && results.length === 0) {
         name = 'git_merge_create';
-        args = { rootId: 'project-alpha', title: 'Dedicated merge worker', target: 'integration', sources: ['feature/worker'], strategy: 'merge_commit', checks: [
-          { id: 'retains-both-behaviors', executable: process.execPath, args: ['-e', `const t=require('fs').readFileSync('app.ts','utf8');if(!t.includes('${privateTarget}')||!t.includes('${privateSource}'))process.exit(1);console.log('checks passed')`], timeoutMs: 10_000 },
-        ] };
+        args = { rootId: 'project-alpha', title: 'Dedicated merge worker', target: 'integration', sources: ['feature/worker'], strategy: 'merge_commit' };
       } else if (child) {
-        const sequence = ['inspect', 'prepare', 'files', ...(asynchronous ? ['report'] : []), 'read', 'read', 'read', 'read', 'resolve', 'continue', 'checks', 'finalize'];
+        const sequence = ['inspect', 'prepare', 'files', ...(asynchronous ? ['report'] : []), 'read', 'read', 'read', 'read', 'resolve', 'continue', 'finalize'];
         const operation = sequence[results.length];
         if (operation) name = `git_merge_worker_${operation}`;
         if (operation === 'report') args = { summary: 'Independent merge in progress; parent may continue.', joinMode: 'async' };

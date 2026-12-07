@@ -482,7 +482,11 @@ export async function startRustRuntimeSidecar(
     supervisor = new RustRuntimeSupervisor({
       onRestart,
       dataRoot: options.dataRoot,
-      ...(toolHost ? { env: toolHostEnvironment(toolHost) } : {}),
+      ...(toolHost ? { env: {
+        ...toolHostEnvironment(toolHost),
+        [GATEWAY_URL_ENV]: gatewayEnvironment[GATEWAY_URL_ENV],
+        [GATEWAY_TOKEN_ENV]: gatewayEnvironment[GATEWAY_TOKEN_ENV],
+      } } : {}),
     });
     supervisor.toolHost = toolHost;
     supervisor.gatewayCallback = callback;

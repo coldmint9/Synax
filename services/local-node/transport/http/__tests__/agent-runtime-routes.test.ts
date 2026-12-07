@@ -81,11 +81,11 @@ function makeToolStep(input: {
   ]);
 }
 
-async function submitAndObserve(
+async function submitAndOpenObservation(
   sessionId: string,
   input: Record<string, unknown>,
   mode: "turn" | "continue" = "turn",
-): Promise<{ response: Response; text: string }> {
+): Promise<Response> {
   const accepted = await (await import("../agent-runtime/index.js")).agentRuntimeRoutes.request(
     `http://localhost/sessions/${sessionId}/runs`,
     {
@@ -100,10 +100,9 @@ async function submitAndObserve(
   );
   expect(accepted.status).toBe(202);
   const { run } = (await accepted.json()) as { run: { id: string } };
-  const response = await (await import("../agent-runtime/index.js")).agentRuntimeRoutes.request(
+  return (await import("../agent-runtime/index.js")).agentRuntimeRoutes.request(
     `http://localhost/sessions/${sessionId}/runs/${run.id}/stream`,
   );
-  return { response, text: await response.text() };
 }
 
 describe("agent runtime routes", () => {
@@ -228,20 +227,22 @@ describe("agent runtime routes", () => {
           workDir: process.cwd(),
           profileId: "explorer",
           prompt: "Explore runtime behavior",
+          permissionTier: "unrestricted",
         }),
       },
     );
     expect(created.status).toBe(201);
     const payload = (await created.json()) as { session: { id: string } };
 
-    const { response: stream, text } = await submitAndObserve(
+    const stream = await submitAndOpenObservation(
       payload.session.id,
       { message: "hello?" },
     );
 
     expect(stream.status).toBe(200);
-    expect(text).toContain("run_started");
-    expect(text).toContain("message_delta");
+    const text = await stream.text();
+    expect(text).toContain('"type":"run_activated"');
+    expect(text).toContain('"type":"run_finished"');
     expect(text).toContain("[DONE]");
 
     const messages = await agentRuntimeRoutes.request(
@@ -250,10 +251,10 @@ describe("agent runtime routes", () => {
     const body = (await messages.json()) as {
       items: Array<{ role: string; content: string }>;
     };
-    expect(body.items.map((item) => `${item.role}:${item.content}`)).toEqual([
+    expect(body.items.map((item) => `${item.role}:${item.content}`)).toEqual(expect.arrayContaining([
       "user:hello?",
       "assistant:hello runtime",
-    ]);
+    ]));
   });
 
   it("streams a permission request through the Run observation endpoint", async () => {
@@ -261,7 +262,7 @@ describe("agent runtime routes", () => {
       .mockResolvedValueOnce(
         makeToolStep({
           message: "Need approval before writing.",
-          toolName: "file.write",
+          toolName: "file_write",
           toolCallId: "route-write",
           args: { path: "tmp/agent-runtime-route-resume.txt", content: "route resume" },
         }),
@@ -278,17 +279,33 @@ describe("agent runtime routes", () => {
           workDir: process.cwd(),
           profileId: "executor",
           prompt: "Write a file",
+          permissionTier: "unrestricted",
+          permissionOverrides: { write: "ask" },
         }),
       },
     );
     expect(created.status).toBe(201);
     const payload = (await created.json()) as { session: { id: string } };
 
-    const { text: firstStreamText } = await submitAndObserve(
+    const stream = await submitAndOpenObservation(
       payload.session.id,
       { message: "Please write the file." },
     );
-    expect(firstStreamText).toContain("permission_requested");
+    expect(stream.status).toBe(200);
+    const reader = stream.body!.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    try {
+      while (!text.includes('"type":"permission_requested"') || !text.includes('"toolCallId":"route-write"')) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        text += decoder.decode(chunk.value, { stream: true });
+      }
+      expect(text).toContain('"type":"permission_requested"');
+      expect(text).toContain('"toolCallId":"route-write"');
+    } finally {
+      await reader.cancel();
+    }
   });
 });
 

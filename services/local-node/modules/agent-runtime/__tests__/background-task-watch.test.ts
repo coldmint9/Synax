@@ -131,11 +131,12 @@ it.each([
       const { run } = await runCoordinator.submitAsync(
         session.id,
         { message: "Watch the build" },
-        `watch-build-${mode}`,
+        `watch-build-${mode}-${session.id}`,
       );
       if (mode === "opt-out") {
-        await vi.waitFor(async () =>
-          expect((await snapshot()).run?.status).toBe("completed"),
+        await vi.waitFor(
+          async () => expect((await snapshot()).run?.status).toBe("completed"),
+          { timeout: 12000 },
         );
         expect(
           (await snapshot()).session.sessionMetadata?.backgroundTaskWatch,

@@ -530,9 +530,9 @@ export async function buildNativeStepContext(
   const mcpGuidanceCombined = prefixSections.mcp;
   const skillsSection = prefixSections.skills;
   let retainedSkills: Record<string, string> | undefined;
-  const loadedSkills = loadedSkillContext(sessionId, [...selectedSkillIds, ...defaultSkillIds], flowContext ? (loaded) => {
+  loadedSkillContext(sessionId, [...selectedSkillIds, ...defaultSkillIds], (loaded) => {
     retainedSkills = loaded;
-  } : undefined);
+  });
   const ruleFragments = session.profileId === "git-manager"
     ? null
     : loadProjectRuleFragments(projectRules.files, projectRules.entries, { prompt });
@@ -582,7 +582,6 @@ export async function buildNativeStepContext(
     gitSnapshotSection,
     workRuntime.prompt(sessionId),
     synaxAgent.buildRuntimeStateSection(currentSession),
-    loadedSkills,
     ruleFragments,
     renderInheritHintsSection(currentSession),
     renderLateMcpMountSection(sessionId),
@@ -599,7 +598,7 @@ export async function buildNativeStepContext(
     capabilitiesPrompt: capabilities.prompt,
     playbookGuide,
     skillsIndex: skillsSection,
-    skillBodies: loadedSkills,
+    skillBodies: retainedSkills ? Object.values(retainedSkills).join("\n\n") : null,
     rulesIndex: rules,
     ruleFragments,
     mcp: mcpGuidanceCombined,

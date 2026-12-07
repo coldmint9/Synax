@@ -74,11 +74,13 @@ describe("python.run registration and contract", () => {
     expect(schema.safeParse({ code: "print(1)", args: ["", "with spaces", "中文"] }).success).toBe(true);
     for (const args of [
       {}, { code: "" }, { code: "   \n" }, { code: "x".repeat(MAX_CODE_CHARS + 1) },
-      { code: "print(1)", timeoutMs: 999 }, { code: "print(1)", timeoutMs: 600_001 },
+      { code: "print(1)", timeoutMs: "999" }, { code: "print(1)", timeoutMs: 1.5 },
       { code: "print(1)", workdir: "" }, { code: "print(1)", stdin: "a".repeat(1_000_001) },
       { code: "print(1)", args: [1] },
     ])
       expect(schema.safeParse(args).success, JSON.stringify(args).slice(0, 60)).toBe(false);
+    expect(schema.safeParse({ code: "print(1)", timeoutMs: 999 }).success).toBe(true);
+    expect(schema.safeParse({ code: "print(1)", timeoutMs: 600_001 }).success).toBe(true);
     expect(pythonRunTimeout(undefined)).toBe(DEFAULT_TIMEOUT_MS);
     expect(pythonRunTimeout(500)).toBe(1_000);
     expect(pythonRunTimeout(10 * 60_000 * 4)).toBe(600_000);

@@ -48,6 +48,7 @@ export function executeStoredPlan(input: {
   sessionId: string;
   runId: string;
   stepId: string;
+  stepIndex?: number;
   expectedRevision?: number;
   allowWaitingInput?: boolean;
 }): StoredPlan {
@@ -76,7 +77,7 @@ export function executeStoredPlan(input: {
     status: 'approved',
     executionId: makeRuntimeId('goalexec'),
     approvedRunId: input.runId,
-    approvedStepIndex: store.getRunStep(input.stepId).index,
+    approvedStepIndex: input.stepIndex ?? store.getRunStep(input.stepId).index,
     approvedAt: nowIso(),
     ...(run.triggerMessageId ? { approvedByMessageId: run.triggerMessageId } : {}),
   };

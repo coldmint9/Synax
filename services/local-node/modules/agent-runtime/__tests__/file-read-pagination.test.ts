@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { open, type FileHandle } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -25,6 +26,18 @@ interface Page {
 
 let root: string;
 let sessionId: string;
+
+vi.mock('node:fs/promises', { spy: true });
+
+function inspectNextRead(inspect: (handle: FileHandle) => void) {
+  vi.mocked(open).mockImplementationOnce(async (file, flags, mode) => {
+    const { open: openFile } = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+    const handle = await openFile(file, flags, mode);
+    inspect(handle);
+    return handle;
+  });
+}
+
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'synax-file-read-'));
   sessionId = path.basename(root);
@@ -121,17 +134,22 @@ describe('file.read pagination', () => {
 
   it('caps line lookup I/O and closes the descriptor when the scan budget is exceeded', async () => {
     write('x'.repeat(16 * 1024 * 1024 + 2));
-    const full = vi.spyOn(fs, 'readFileSync');
-    const originalRead = fs.readSync;
+    const close = vi.fn();
     let requestedBytes = 0;
-    vi.spyOn(fs, 'readSync').mockImplementation(((fd: number, buffer: Buffer, offset: number, length: number, position: number) => {
-      requestedBytes += length;
-      return originalRead(fd, buffer, offset, length, position);
-    }) as typeof fs.readSync);
-    const close = vi.spyOn(fs, 'closeSync');
+    inspectNextRead(handle => {
+      const read = handle.read.bind(handle);
+      const closeHandle = handle.close.bind(handle);
+      vi.spyOn(handle, 'read').mockImplementation(((buffer: Buffer, offset: number, length: number, position: number) => {
+        requestedBytes += length;
+        return read(buffer, offset, length, position);
+      }) as FileHandle['read']);
+      vi.spyOn(handle, 'close').mockImplementation(() => {
+        close();
+        return closeHandle();
+      });
+    });
     await expect(read({ startLine: 2, lineCount: 1 })).rejects.toThrow(/16 MiB scan budget.*byteOffset/);
-    expect(full).not.toHaveBeenCalled();
-    expect(requestedBytes).toBeLessThanOrEqual(16 * 1024 * 1024);
+    expect(requestedBytes).toBe(16 * 1024 * 1024);
     expect(close).toHaveBeenCalledTimes(1);
     expect(getSessionReadPaths(sessionId)).toEqual([]);
   });
@@ -153,12 +171,14 @@ describe('file.read pagination', () => {
     const first = await read({ startLine: 2, lineCount: 1 });
     write('a\nchanged\nc\n');
     await expect(read({ startLine: 2, expectedRevision: first.revision })).rejects.toThrow(/changed while reading/);
-    const originalRead = fs.readSync;
-    vi.spyOn(fs, 'readSync').mockImplementationOnce(((...args: Parameters<typeof fs.readSync>) => {
-      const count = originalRead(...args);
-      write('different\ncontent\n');
-      return count;
-    }) as typeof fs.readSync);
+    inspectNextRead(handle => {
+      const read = handle.read.bind(handle);
+      vi.spyOn(handle, 'read').mockImplementationOnce((async (buffer: Buffer, offset: number, length: number, position: number) => {
+        const result = await read(buffer, offset, length, position);
+        write('different\ncontent\n');
+        return result;
+      }) as FileHandle['read']);
+    });
     await expect(read({ startLine: 2, lineCount: 1 })).rejects.toThrow(/changed while reading/);
   });
 
@@ -189,22 +209,23 @@ describe('file.read pagination', () => {
 
   it.each([65_536, 100_000])('accepts oversized budget %i through schema and bounds actual I/O', async maxBytes => {
     write('x'.repeat(2_000_000));
-    const fullRead = vi.spyOn(fs, 'readFileSync');
     const requestedLengths: number[] = [];
-    const originalRead = fs.readSync;
-    const ranged = vi.spyOn(fs, 'readSync').mockImplementation(((fd, buffer, offset, length, position) => {
-      if (typeof length === 'number') requestedLengths.push(length);
-      return originalRead(fd, buffer, offset, length, position);
-    }) as typeof fs.readSync);
+    const observeRead = (handle: FileHandle) => {
+      const read = handle.read.bind(handle);
+      vi.spyOn(handle, 'read').mockImplementation(((buffer: Buffer, offset: number, length: number, position: number) => {
+        requestedLengths.push(length);
+        return read(buffer, offset, length, position);
+      }) as FileHandle['read']);
+    };
+    inspectNextRead(observeRead);
     const first = await read({ maxBytes });
     expect(first).toMatchObject({ effectiveMaxBytes: 64_000, bytesRead: 64_000, truncated: true });
     expect(first.content).toBe('x'.repeat(64_000));
-    expect(fullRead).not.toHaveBeenCalled();
-    expect(requestedLengths.reduce((sum, length) => sum + length, 0)).toBeLessThanOrEqual(64_001);
+    expect(requestedLengths).toEqual([64_001]);
     requestedLengths.length = 0;
+    inspectNextRead(observeRead);
     await read({ byteOffset: first.nextByteOffset, expectedRevision: first.revision, maxBytes: 4 });
-    expect(requestedLengths.reduce((sum, length) => sum + length, 0)).toBeLessThanOrEqual(8_192 + 5);
-    expect(fullRead).not.toHaveBeenCalled();
+    expect(requestedLengths).toEqual([5, 8_192]);
   });
 
   it('publishes integer budget schemas without the old page-size rejection', async () => {
@@ -262,25 +283,40 @@ describe('file.read pagination', () => {
 
   it('handles short reads and closes the descriptor on success and failure', async () => {
     write('abc甲🙂def');
-    const original = fs.readSync;
-    vi.spyOn(fs, 'readSync').mockImplementation(((fd: number, buffer: Buffer, offset: number, length: number, position: number) =>
-      original(fd, buffer, offset, Math.min(length, 2), position)) as typeof fs.readSync);
-    const close = vi.spyOn(fs, 'closeSync');
+    const close = vi.fn();
+    function observeClose(handle: FileHandle) {
+      const closeHandle = handle.close.bind(handle);
+      vi.spyOn(handle, 'close').mockImplementation(() => {
+        close();
+        return closeHandle();
+      });
+    }
+    inspectNextRead(handle => {
+      const read = handle.read.bind(handle);
+      vi.spyOn(handle, 'read').mockImplementation(((buffer: Buffer, offset: number, length: number, position: number) =>
+        read(buffer, offset, Math.min(length, 2), position)) as FileHandle['read']);
+      observeClose(handle);
+    });
     expect((await read()).content).toBe('abc甲🙂def');
     expect(close).toHaveBeenCalledTimes(1);
-    vi.mocked(fs.readSync).mockImplementationOnce(() => { throw new Error('I/O failed'); });
+    inspectNextRead(handle => {
+      vi.spyOn(handle, 'read').mockRejectedValueOnce(new Error('I/O failed'));
+      observeClose(handle);
+    });
     await expect(read()).rejects.toThrow('I/O failed');
     expect(close).toHaveBeenCalledTimes(2);
   });
 
   it('fails if the file changes during the first read and does not mark it read', async () => {
     write('abcdefgh');
-    const original = fs.readSync;
-    vi.spyOn(fs, 'readSync').mockImplementationOnce(((...args: Parameters<typeof fs.readSync>) => {
-      const count = original(...args);
-      write('new content');
-      return count;
-    }) as typeof fs.readSync);
+    inspectNextRead(handle => {
+      const read = handle.read.bind(handle);
+      vi.spyOn(handle, 'read').mockImplementationOnce((async (buffer: Buffer, offset: number, length: number, position: number) => {
+        const result = await read(buffer, offset, length, position);
+        write('new content');
+        return result;
+      }) as FileHandle['read']);
+    });
     await expect(read({ maxBytes: 4 })).rejects.toThrow(/changed while reading/);
     expect(getSessionReadPaths(sessionId)).toEqual([]);
   });

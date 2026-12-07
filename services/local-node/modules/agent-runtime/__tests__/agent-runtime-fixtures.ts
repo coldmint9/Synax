@@ -7,6 +7,13 @@ import { resetWithdrawnToolsForTests } from '../withdrawn-tools.js';
 import { agentRuntimeStore } from '../session-store.js';
 import { BUILTIN_MCP_SERVER_IDS } from '../../../infrastructure/runtime/config/builtin-mcp-servers.js';
 import { updateGlobalConfig } from '../../../infrastructure/runtime/config/config-store.js';
+import type { ToolCallRecord } from '../contracts.js';
+import { runtimeHistory } from '../sidecar/runtime-history.js';
+
+export async function modelToolCalls(sessionId: string): Promise<ToolCallRecord[]> {
+  const calls = await runtimeHistory.listHistoryObjects(sessionId, "list_tool_calls") as ToolCallRecord[];
+  return calls.filter(call => !call.modelToolCallId?.startsWith("turn_skill_"));
+}
 
 export async function resetAgentRuntimeFixtures(): Promise<void> {
   const { ensureAgentRuntimeToolsRegistered } = await import("../../../composition/agent-runtime-tools.js");

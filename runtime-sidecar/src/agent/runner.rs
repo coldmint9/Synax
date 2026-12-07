@@ -1743,21 +1743,25 @@ async fn run_loop(handle: &LoopHandle) -> Result<LoopFinish, LoopError> {
                 };
                 let state = handle.state.lock().await;
                 let mut next = state.execution.clone();
-                let mut events = vec![json!({"type":"step-completed","step":step})];
+                let mut events = Vec::new();
                 
                 if let Some(message) = Arc::make_mut(&mut next.request).provider.prompt.last_mut() {
                     
-                    if message["role"] == "assistant" && !review.content.trim().is_empty() {
+                    if message["role"] == "assistant" {
                         if let Some(parts) = message["content"].as_array_mut() {
                             parts.retain(|part| part["type"] != "text");
-                            parts.push(json!({"type":"text","text":review.content}));
+                            if !review.content.is_empty() {
+                                parts.push(json!({"type":"text","text":review.content}));
+                            }
                         }
                         if let Some(object) = message.as_object_mut() {
                             object.remove("rigMessage");
                             object.remove("continuationMessages");
                         }
+                        events.push(json!({"type":"assistant-message","step":step,"message":message}));
                     }
                 }
+                events.push(json!({"type":"step-completed","step":step}));
                 if let Some(reason) = review.retry {
                     next.context_correction = Some(reason.clone());
                     Arc::make_mut(&mut next.request)
@@ -2400,6 +2404,7 @@ async fn run_loop(handle: &LoopHandle) -> Result<LoopFinish, LoopError> {
                                     .as_ref()
                                     .is_some_and(|context| context.completion_check)
                             {
+                                final_events.retain(|event| event["type"] != "assistant-message");
                                 let context_id = format!("{}:completion:{step}", handle.id);
                                 next.step_context = None;
                                 final_events.push(json!({"type":"completion-request","step":step,"contextId":context_id,"summary":disposition.summary}));

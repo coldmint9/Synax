@@ -4,7 +4,7 @@
 
 ## 共享规则与模型可见链路
 
-- `loop-ai-tools.ts` 将 `description` 与 `progressiveDetails` 拼接；模型参数由 SDK `asSchema(...).jsonSchema` 导出。`refine`、`superRefine`、`execute` 的条件不能假定自动导出；新增测试经过这条真实链路验证。
+- 模型默认收到工具简介和参数 schema。详细发现结果提供完整的 `description` 和 `progressiveDetails`。参数由 SDK `asSchema(...).jsonSchema` 导出，`refine`、`superRefine` 和执行前置条件需要在工具说明里说明。
 - 模型可见的工具参数根 schema 必须是 `type: "object"`：`z.discriminatedUnion` 只能序列化成根 `oneOf`（没有 `type`），OpenAI 兼容 provider（如 DeepSeek）会以 `Invalid schema for function '...': schema must be a JSON Schema of 'type: "object"', got 'type: null'` 拒绝整次请求。因此按动作区分的必填/禁用组合用扁平对象加 `superRefine` 表达，动作适用性写进字段 `describe()`。
 - 普通文件、搜索、命令工具相对路径以会话工作目录为基准，绝对路径交给 sandbox 授权，外部路径可能需要批准。specialist 写入的安全相对路径限制更加严格，不能套用到普通工具。
 - 已读文件变化会触发读写追踪校验。文件存在性、权限、网络、模型/provider 配置、窗口和页面状态属于动态条件；说明可以提示前置条件，但不能保证外部调用成功。
@@ -13,6 +13,21 @@
 - `ToolRegistry` 仅对输入解析阶段的 Zod 错误生成有界诊断（工具、字段、错误码、数值边界、恢复建议），不回显输入字符串正文，不改写或自动重放失败操作。执行失败与结果分页仍是不同情况。
 
 源码路径以下均相对于 `services/local-node/modules/agent-runtime/`，计算机工具另行标注。
+
+## 工作流和会话协作
+
+| 工具 | 行为 |
+| --- | --- |
+| `goal.update`、`acceptance.review` | 更新目标状态，记录对交付结果的验收判断。 |
+| `flow.message.read`、`flow.post` | 读取或发送 Flow 会话消息。 |
+| `flow.background.list`、`flow.background.read`、`flow.background.propose` | 列出、读取和提议 Flow 背景材料。 |
+| `thread.start`、`thread.send`、`thread.stop`、`thread.schedule`、`thread.wait`、`thread.inspect`、`thread.close` | 启动、调度、查看和控制 Flow 中的执行线程。 |
+| `thread.handoff`、`thread.handoff.accept`、`thread.handoff.decline`、`thread.handoff.withdraw` | 提出、接受、拒绝或撤回 Flow 线程交接。 |
+| `peer.update`、`peer.recruit`、`peer.directory`、`peer.rules` | 管理 Flow 成员并查看其协作规则。 |
+| `peer.ask`、`peer.peek`、`peer.reply`、`peer.tell` | 与 Flow 成员交换请求和回复。 |
+| `task.watch` | 订阅当前会话的后台进程完成状态。 |
+| `office.extract` | 提取工作区 Office 文件内容，返回有界的结构化结果。 |
+| `code.wait` | 等待已启动的 Code Mode 执行返回状态。 |
 
 ## 文件、命令与搜索
 

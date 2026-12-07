@@ -99,7 +99,7 @@ describe('specialist configuration', () => {
     expect(createSessionRequestSchema.safeParse(input).success).toBe(true);
     expect(input).toMatchObject({
       projectId: parent.projectId, nodeId: parent.nodeId, parentSessionId: parent.id, profileId: 'specialist',
-      thinkingMode: 'deep', reasoningEffort: 'high', permissionTier: 'boundary', mcpServerIds: [],
+      thinkingMode: 'deep', reasoningEffort: 'high', permissionTier: 'auto', mcpServerIds: [],
       permissionOverrides: { shell: 'deny', write: 'deny', delete: 'deny' },
       sessionMetadata: {
         mode: 'chat', workspaceRoot: root,

@@ -30,6 +30,9 @@ export function openAIModelContract(
       reasoning: true,
       
       ...(id === "gpt-6-sol" ? { supportedReasoningEfforts: ["low", "medium", "high", "xhigh", "max"] } : {}),
+      ...(id === "gpt-5.6-sol" || id === "gpt-5.6"
+        ? { supportedReasoningEfforts: ["none", "low", "medium", "high", "xhigh", "max"] }
+        : {}),
       toolCall: true,
     };
   }

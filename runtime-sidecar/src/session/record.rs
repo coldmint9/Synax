@@ -424,6 +424,7 @@ struct Writer {
     live_tokens: Option<Value>,
     live_text_deadline: Option<tokio::time::Instant>,
     live_thought: String,
+    live_thought_tokens: Option<Value>,
     live_thought_deadline: Option<tokio::time::Instant>,
     last_progress: HashMap<String, tokio::time::Instant>,
     
@@ -477,6 +478,7 @@ impl Writer {
             live_tokens: None,
             live_text_deadline: None,
             live_thought: String::new(),
+            live_thought_tokens: None,
             live_thought_deadline: None,
             last_progress: HashMap::new(),
             last_stamp_ms: started_at_ms,
@@ -738,6 +740,7 @@ impl Writer {
                 }
             }
             "execution-status" => self.publish_execution_status(&event),
+            "presentation-reviewed" => self.run["metadata"]["presentation"] = event["presentation"].clone(),
             "retry_status" => self.publish_retry_status(&event["retry"]),
             "step-restarted" => {
                 let index = self.event_step(&event);
@@ -747,6 +750,8 @@ impl Writer {
                 self.assistant = None;
                 self.live_text.clear();
                 self.live_thought.clear();
+                self.live_tokens = None;
+                self.live_thought_tokens = None;
                 self.live_text_deadline = None;
                 self.live_thought_deadline = None;
                 self.publish_retry_status(&restart_retry(&event));
@@ -931,6 +936,9 @@ impl Writer {
         let delta = event["delta"].as_str().unwrap_or_default();
         self.thought.push_str(delta);
         self.live_thought.push_str(delta);
+        if let Some(tokens) = token_counter(&event["thinkingTokens"]) {
+            self.live_thought_tokens = Some(tokens);
+        }
         while let Some(index) = self.live_thought.find('\n') {
             let line: String = self.live_thought.drain(..=index).collect();
             self.publish_thought(&line);
@@ -948,12 +956,18 @@ impl Writer {
         let Some(step_id) = self.current_step_id() else {
             return;
         };
-        self.publish(json!({
+        let mut chunk = json!({
             "type": "thought_delta",
             "runId": self.identity.run_id,
             "stepId": step_id,
             "delta": delta,
-        }));
+        });
+        if self.live_thought.is_empty()
+            && let Some(tokens) = self.live_thought_tokens.take()
+        {
+            chunk["thinkingTokens"] = tokens;
+        }
+        self.publish(chunk);
     }
 
     fn flush_live_text(&mut self) {

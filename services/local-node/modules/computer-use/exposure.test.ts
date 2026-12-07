@@ -12,7 +12,13 @@ beforeEach(async () => {
   const { updateGlobalConfig } = await import('../../infrastructure/runtime/config/config-store.js');
   updateGlobalConfig({ computerUse: { enabled: true } }, 'test');
 });
-afterEach(() => { process.env.DATA_ROOT = original; fs.rmSync(root, { recursive: true, force: true }); vi.resetModules(); });
+afterEach(async () => {
+  const { stopTestRuntime } = await import('../../../test-fixtures/rust-runtime.js');
+  await stopTestRuntime();
+  process.env.DATA_ROOT = original;
+  fs.rmSync(root, { recursive: true, force: true });
+  vi.resetModules();
+});
 
 it('Jev mode exposes observations but not actions until configured fallback actually activates', async () => {
   const { resetAgentRuntimeFixtures } = await import('../agent-runtime/__tests__/agent-runtime-fixtures.js');
@@ -23,7 +29,7 @@ it('Jev mode exposes observations but not actions until configured fallback actu
   const { CUA_SERVER_ID, setRuntimeCuaConnection } = await import('../../infrastructure/mcp/runtime-cua-config.js');
   const { enableDirectFallback } = await import('./fallback.js');
   await resetAgentRuntimeFixtures();
-  const session = agentSessionRuntime.create({ projectId: 'project-alpha', profileId: 'explorer', prompt: 'Observe a window.' });
+  const session = agentSessionRuntime.create({ projectId: 'project-alpha', profileId: 'explorer', prompt: 'Observe a window.', permissionTier: 'unrestricted' });
   updateProjectSettings(session.projectId, { computerUse: { strategy: 'jev', jev: { enabled: true, fallback: 'direct' } } }, 'test');
   setRuntimeCuaConnection({ generation: 'test', command: process.execPath, args: [fixture], environment: [] });
   try {
@@ -113,7 +119,7 @@ it('keeps direct Cua tools when Jev is selected without an enabled connection', 
   const { mcpClientManager } = await import('../../infrastructure/mcp/mcp-client-manager.js');
   const { CUA_SERVER_ID, setRuntimeCuaConnection } = await import('../../infrastructure/mcp/runtime-cua-config.js');
   await resetAgentRuntimeFixtures();
-  const session = agentSessionRuntime.create({ projectId: 'project-alpha', profileId: 'explorer', prompt: 'Observe a window.' });
+  const session = agentSessionRuntime.create({ projectId: 'project-alpha', profileId: 'explorer', prompt: 'Observe a window.', permissionTier: 'unrestricted' });
   updateProjectSettings(session.projectId, { computerUse: { strategy: 'jev' } }, 'test');
   setRuntimeCuaConnection({ generation: 'test', command: process.execPath, args: [fixture], environment: [] });
   try {

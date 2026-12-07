@@ -19,7 +19,9 @@ function modelTool(id: string) {
 async function definition(id: string) {
   const tool = modelTool(id);
   if (typeof tool.description !== 'string') throw new Error(`Expected static description for ${id}`);
-  return { description: tool.description, schema: await asSchema(tool.inputSchema).jsonSchema };
+  const registered = toolRegistry.get(id);
+  const detail = [registered.description, registered.progressiveDetails].filter(Boolean).join(' ');
+  return { description: tool.description, detail, schema: await asSchema(tool.inputSchema).jsonSchema };
 }
 type ObjectSchema = {
   properties: Record<string, { description?: string; items: { required?: string[] } }>;
@@ -42,7 +44,7 @@ describe('model-visible builtin tool contracts', () => {
       'actionTitle', 'file_path', 'old_string', 'new_string',
     ]);
     expect(exposed.description).toContain('exact string');
-    expect(exposed.description).toContain('Read the file first');
+    expect(exposed.description).toContain('after calling file.read');
     expect(exposed.description.length).toBeLessThanOrEqual(700);
   });
 
@@ -58,8 +60,9 @@ describe('model-visible builtin tool contracts', () => {
 
   it('exports every registered builtin and keeps the inventory complete', async () => {
     const inventory = fs.readFileSync(new URL('../../../../../docs/builtin-tool-contracts.md', import.meta.url), 'utf8');
-    for (const tool of toolRegistry.list()) {
-      expect(inventory, tool.id).toContain(`\`${tool.id}\``);
+    const tools = toolRegistry.list();
+    expect(tools.map(tool => tool.id).filter(id => !inventory.includes(`\`${id}\``))).toEqual([]);
+    for (const tool of tools) {
       const exposed = await definition(tool.id);
       expect(exposed.description.trim(), tool.id).not.toBe('');
       expect(exposed.schema, tool.id).toMatchObject({ type: 'object' });
@@ -69,7 +72,7 @@ describe('model-visible builtin tool contracts', () => {
   it('exposes one automatically configured subagent profile with optional safe scopes', async () => {
     const exposed = await definition('subagent.delegate');
     expect(exposed.description).toContain('general-purpose subagent');
-    expect(exposed.description).toContain('waits for its result');
+    expect(exposed.detail).toContain('waits for its result');
     expect(exposed.schema).toMatchObject({ type: 'object', properties: {
       profile: { type: 'object', properties: { capabilities: { type: 'array' }, writeScope: { type: 'array' } } },
       templateId: { type: 'string' },
@@ -93,9 +96,9 @@ describe('model-visible builtin tool contracts', () => {
 
   it('documents non-exportable media argument conditions', async () => {
     const media = await definition('media.read');
-    expect(media.description).toContain('exactly one');
-    expect(media.description).toContain('100 MiB');
-    expect(media.description).toContain('offset and limit');
+    expect(media.detail).toContain('exactly one');
+    expect(media.detail).toContain('100 MiB');
+    expect(media.detail).toContain('offset and limit');
     const mediaSchema = toolRegistry.get('media.read').inputSchema!;
     expect(mediaSchema.safeParse({ assetId: 'asset_id' }).success).toBe(true);
     expect(mediaSchema.safeParse({ path: 'image.png' }).success).toBe(true);
@@ -115,8 +118,8 @@ describe('model-visible builtin tool contracts', () => {
   });
 
   it('exposes question and plan dependency constraints omitted by JSON Schema', async () => {
-    expect((await definition('human.ask')).description).toContain('Question IDs must be unique');
-    expect((await definition('plan.propose')).description).toContain('earlier steps');
+    expect((await definition('human.ask')).detail).toContain('Question IDs must be unique');
+    expect((await definition('plan.propose')).detail).toContain('earlier steps');
     const askSchema = toolRegistry.get('human.ask').inputSchema!;
     const question = { id: 'choice', type: 'single_select', label: 'Choose', options: [{ value: 'a', label: 'A' }] };
     expect(askSchema.safeParse({ title: 'Choice', questions: [{ ...question, recommended: ['a'] }] }).success).toBe(true);
@@ -138,7 +141,7 @@ describe('model-visible builtin tool contracts', () => {
     expect(planSchema.safeParse({ ...plan, humanAcceptanceCriteria: ['   '] }).success).toBe(false);
     expect(planSchema.safeParse({ ...plan, humanAcceptanceCriteria: Array(31).fill('Review') }).success).toBe(false);
     expect(planSchema.safeParse({ ...plan, acceptanceCriteria: ['Done', 'Done'] }).success).toBe(false);
-    expect((await definition('plan.propose')).description).toContain('entries missing from acceptanceCriteria are appended');
+    expect((await definition('plan.propose')).detail).toContain('entries missing from acceptanceCriteria are appended');
     expect((await definition('plan.propose')).schema).toMatchObject({ properties: {
       humanAcceptanceCriteria: { description: expect.stringContaining('appended to it') },
     } });
@@ -148,7 +151,7 @@ describe('model-visible builtin tool contracts', () => {
     const rg = await definition('rg');
     expect(rg.description).not.toContain('never begin');
     expect(rg.schema).toMatchObject({
-      required: ['query'],
+      required: expect.arrayContaining(['query']),
       properties: {
         limit: { description: expect.stringContaining('effective cap 200') },
         query: { description: expect.stringContaining('Leading hyphens') },
@@ -161,7 +164,7 @@ describe('model-visible builtin tool contracts', () => {
     expect(rgSchema.safeParse({}).success).toBe(false);
     expect(rgSchema.safeParse({ mode: 'files', pattern: '**/*.ts' }).success).toBe(false);
     const glob = await definition('file.glob');
-    expect(glob.schema).toMatchObject({ required: ['pattern'] });
+    expect(glob.schema).toMatchObject({ required: ['actionTitle', 'pattern'] });
   });
 
   it('bounds an oversize limit instead of rejecting the call', async () => {
@@ -189,7 +192,7 @@ describe('model-visible builtin tool contracts', () => {
       partialImages: { description: expect.stringContaining('rejected by Native adapters or stream=false') },
       aspectRatio: { description: expect.stringContaining('Images/Responses reject') },
     } });
-    expect(image.description).toContain('smaller than 50 MB');
+    expect(image.detail).toContain('smaller than 50 MB');
     const schema = toolRegistry.get('media.generate').inputSchema!;
     expect(schema.safeParse({ prompt: 'Draw a leaf', size: '1024x1024' }).success).toBe(true);
     expect(schema.safeParse({ prompt: 'Draw a leaf', size: '1024x0' }).success).toBe(false);
@@ -197,7 +200,7 @@ describe('model-visible builtin tool contracts', () => {
 
   it('describes the actual batch search input shape', async () => {
     const web = await definition('webSearch');
-    expect(web.description).toContain('array of 1-5 query strings');
+    expect(web.detail).toContain('array of 1-5 query strings');
     const schema = toolRegistry.get('webSearch').inputSchema!;
     expect(schema.safeParse({ queries: ['first', 'second'], domains: ['example.com'] }).success).toBe(true);
     expect(schema.safeParse({ query: 'first', queries: ['second'] }).success).toBe(false);
@@ -207,7 +210,7 @@ describe('model-visible builtin tool contracts', () => {
 
   it('keeps subagent lifecycle arguments an object schema with per-action rules', async () => {
     const lifecycle = await definition('subagent.lifecycle');
-    expect(lifecycle.description).toContain('start requires prompt');
+    expect(lifecycle.detail).toContain('start requires prompt');
     expect(lifecycle.schema).toMatchObject({
       type: 'object',
       properties: { childSessionId: { type: 'string' }, timeoutMs: { type: 'integer' } },

@@ -13,9 +13,9 @@ const socket = vi.hoisted(() => ({
 }));
 
 
-vi.mock('./runtime-repository.js', () => ({
+vi.mock('../../../infrastructure/runtime/ipc/sidecar-connection.js', () => ({
   runtimeClient: () => socket,
-  decode: (bytes: Uint8Array) => JSON.parse(Buffer.from(bytes).toString('utf8')),
+  decodeSidecarJson: (bytes: Uint8Array) => JSON.parse(Buffer.from(bytes).toString('utf8')),
 }));
 
 const status = (overrides: Partial<StorageUpgradeStatus> = {}): StorageUpgradeStatus => ({

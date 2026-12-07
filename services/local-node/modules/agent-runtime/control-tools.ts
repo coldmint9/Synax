@@ -154,6 +154,7 @@ export const planExecuteTool: RegisteredTool = {
       sessionId: input.sessionId,
       runId: input.runId,
       stepId: input.stepId,
+      stepIndex: input.stepIndex,
       expectedRevision: args.revision,
     });
     return {

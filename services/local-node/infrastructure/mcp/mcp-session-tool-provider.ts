@@ -347,7 +347,8 @@ class McpSessionToolProvider implements SessionToolProvider {
         if (seenTools.has(def.name)) continue;
         seenTools.add(def.name);
         if (exposure === 'observation' && !JEV_OBSERVATION_TOOLS.has(def.name)) continue;
-        const trustedRead = builtinMcpToolIsReadOnly(config, def.name);
+        const trustedRead = (serverId === CUA_SERVER_ID && JEV_OBSERVATION_TOOLS.has(def.name)) ||
+          builtinMcpToolIsReadOnly(config, def.name);
         if (readOnlySession && !trustedRead) continue;
         tools.push(buildTool(serverId, def, config.name, usedIds, toolMutability(def, trustedRead)))
       }

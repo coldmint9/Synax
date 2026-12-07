@@ -42,7 +42,7 @@ describe("bounded project rule inheritance", () => {
   });
 
   it("loads Synax scoped rules without reading the Synax project directory", () => {
-    write(".synax/rules/shared.md", "SYNAX_ONLY");
+    write(".synax/rules/shared.txt", "SYNAX_ONLY");
     expect(loadScopedRules(root, "src/main.ts")).toEqual([]);
     write(".synax/rules/shared.md", "SYNAX_ONLY");
     expect(loadScopedRules(root, "src/main.ts")).toEqual(["SYNAX_ONLY"]);

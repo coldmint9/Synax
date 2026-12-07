@@ -9,7 +9,10 @@ import { RunCoordinator } from "../run-coordinator.js";
 import { agentSessionRuntime } from "../session-runtime.js";
 import { agentRuntimeStore as store } from "../session-store.js";
 import { ensureSynaxAgentRegistered } from "../synax/index.js";
-import { resetAgentRuntimeFixtures } from "./agent-runtime-fixtures.js";
+import { modelToolCalls, resetAgentRuntimeFixtures } from "./agent-runtime-fixtures.js";
+import { selectV3TestHistory } from "../../../../test-fixtures/rust-runtime.js";
+
+selectV3TestHistory();
 
 let root: string;
 let provider: http.Server;
@@ -29,8 +32,8 @@ beforeEach(async () => {
   provider = http.createServer(async (request, response) => {
     let body = "";
     for await (const chunk of request) body += chunk;
-    const { messages } = JSON.parse(body) as { messages: Array<{ role: string; content: unknown }> };
-    const results = messages.filter(message => message.role === "tool");
+    const { messages } = JSON.parse(body) as { messages: Array<{ role: string; content: unknown; tool_call_id?: string }> };
+    const results = messages.filter(message => message.role === "tool" && !message.tool_call_id?.startsWith("turn_skill_"));
     receivedResults = results.map(message => String(message.content));
     response.writeHead(200, { "content-type": "text/event-stream" });
     const chunk = (delta: object, finish_reason: string | null = null) => response.write(`data: ${JSON.stringify({
@@ -76,7 +79,7 @@ it.each(["1", "0"])("returns both timeout receipts to the model and completes th
   expect(store.getSession(sessionId)).toMatchObject({ activeRunId: null, resultSummary: "Continued after both timeouts." });
   expect(calls).toBe(2);
   expect(store.listRuns(sessionId)).toHaveLength(1);
-  expect(store.listToolCalls(sessionId)).toHaveLength(2);
+  expect(await modelToolCalls(sessionId)).toHaveLength(2);
   expect(receivedResults).toHaveLength(2);
   receivedResults.forEach((result, index) => {
     expect(result).toContain(`partial-${index}`);

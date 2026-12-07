@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { open, type FileHandle } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -365,9 +366,16 @@ describe("content snapshot guard and patch precedence", () => {
     return { sessionId, file, read, check, touch };
   }
 
+  async function fileHandlePrototype(file: string): Promise<FileHandle> {
+    const handle = await open(file);
+    const prototype = Object.getPrototypeOf(handle);
+    await handle.close();
+    return prototype;
+  }
+
   it("reuses the original file.read buffer without an extra disk read", async () => {
-    const { read } = await setup();
-    const spy = vi.spyOn(fs, "readSync");
+    const { file, read } = await setup();
+    const spy = vi.spyOn(await fileHandlePrototype(file), "read");
     const fullRead = vi.spyOn(fs, "readFileSync");
     await read();
     expect(spy).toHaveBeenCalledTimes(1);
@@ -376,16 +384,17 @@ describe("content snapshot guard and patch precedence", () => {
 
   it("does not record newer metadata for bytes read before an external change", async () => {
     const { file, read, check, touch } = await setup();
-    const originalRead = fs.readSync;
-    vi.spyOn(fs, "readSync").mockImplementationOnce(((
-      ...args: Parameters<typeof fs.readSync>
-    ) => {
-      const content = originalRead(...args);
+    const proto = await fileHandlePrototype(file);
+    const originalRead = proto.read;
+    vi.spyOn(proto, "read").mockImplementationOnce((async function (
+      this: FileHandle, buffer: Buffer, offset: number, length: number, position: number,
+    ) {
+      const content = await originalRead.bind(this)(buffer, offset, length, position);
       fs.writeFileSync(file, "edited\n");
       touch();
       return content;
-    }) as typeof fs.readSync);
-    await expect(Promise.resolve().then(() => read())).rejects.toThrow(/changed while reading/);
+    }) as FileHandle["read"]);
+    await expect(read()).rejects.toThrow(/changed while reading/);
     expect(check).toThrow(/changed on disk/);
   });
 

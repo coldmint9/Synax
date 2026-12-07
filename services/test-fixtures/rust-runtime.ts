@@ -72,7 +72,8 @@ export async function clearBusinessTestData():Promise<void> {
   }
   await businessStore.refresh();
 }
-afterAll(async()=>{
+export async function stopTestRuntime(): Promise<void> {
+  await starting?.catch(() => {});
   try {
     if (supervisor) {
       await businessStore.flush().catch(()=>{});
@@ -84,5 +85,11 @@ afterAll(async()=>{
       else process.env.SYNAX_HISTORY_ENGINE = priorHistoryEngine;
     }
     if(temporaryRoot)await fs.rm(temporaryRoot,{recursive:true,force:true});
+    supervisor = undefined;
+    temporaryRoot = undefined;
+    dataRoot = undefined;
+    starting = undefined;
   }
-});
+}
+
+afterAll(stopTestRuntime);

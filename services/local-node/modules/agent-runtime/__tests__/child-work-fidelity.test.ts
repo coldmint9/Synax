@@ -102,14 +102,14 @@ describe("a child cannot report work it never did", () => {
       expect(result).toMatchObject({ status: "completed", error: null });
     });
 
-    it("keeps an unfinished child failed for its own reason", () => {
+    it("preserves the interrupted status of an unfinished child", () => {
       const result = mapChildToResult(
         "c1",
         spec,
         false,
         depsFor({ id: "c1", status: "interrupted", resultSummary: null }),
       );
-      expect(result).toMatchObject({ status: "failed" });
+      expect(result).toMatchObject({ status: "interrupted" });
       expect(result.error).toContain("interrupted");
     });
   });

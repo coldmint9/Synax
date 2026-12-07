@@ -13,7 +13,7 @@ beforeEach(async () => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-it.each(["file.glob", "mcp.disconnected.read", "flie.write"])(
+it.each(["file.unavailable", "mcp.disconnected.read", "flie.write"])(
   "records %s as a recoverable tool failure with the original provider identity",
   async (toolId) => {
     const session = agentSessionRuntime.create({ ...executorInput, permissionTier: "unrestricted" });

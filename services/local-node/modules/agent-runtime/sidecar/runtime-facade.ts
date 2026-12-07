@@ -669,18 +669,20 @@ export class RuntimeFacade {
     const client = this.clientFactory();
     
     if (!client) return "pending";
-    let page: { single?: boolean; items: AgentSession[] };
+    let page: { single?: boolean; exists?: boolean; items: AgentSession[] };
     try {
       page = JSON.parse(
         Buffer.from(await client.sessionSummary(sessionId)).toString("utf8"),
-      ) as { single?: boolean; items: AgentSession[] };
+      ) as typeof page;
     } catch (error) {
       
       if (error instanceof RuntimeSidecarError && error.code === "NOT_FOUND")
         return "deleted";
       return "pending";
     }
-    if (!page.items.some((item) => item.id === sessionId)) return "pending";
+    if (!page.items.some((item) => item.id === sessionId)) {
+      return page.single && page.exists === false ? "deleted" : "pending";
+    }
     
     await agentRuntimeStore.hydrateSessionSummary(sessionId).catch(() => {});
     return "present";

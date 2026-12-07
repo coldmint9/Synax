@@ -8,7 +8,7 @@ import { updateGlobalConfig } from "../../../infrastructure/runtime/config/confi
 import { agentSessionRuntime } from "../session-runtime.js";
 import { agentRuntimeStore as store } from "../session-store.js";
 import { RunCoordinator } from "../run-coordinator.js";
-import { runtimeJournal, type RuntimeStreamRecord } from "../runtime-journal.js";
+import { runtimeFacade } from "../sidecar/runtime-facade.js";
 import { countTokens } from "../context-tokenizer.js";
 import * as mcpTools from "../../../infrastructure/mcp/mcp-session-tool-provider.js";
 
@@ -61,8 +61,8 @@ it('delivers the first text while MCP discovery is still pending', async () => {
   try {
     const accepted = await coordinator.submitAsync(sessionId, { message: 'Answer immediately' }, 'mcp-nonblocking-test');
     await vi.waitFor(async () => {
-      const snapshot = await runtimeJournal.snapshotDurable(sessionId);
-      expect(snapshot.liveChunks.some(chunk => chunk.type === 'message_delta')).toBe(true);
+      const snapshot = await runtimeFacade.sessionTail({ sessionId, runId: accepted.run.id, after: 0, textAfter: 0 });
+      expect(snapshot.text?.delta).toBe(first.text);
     }, { timeout: 5000 });
     expect(warmup).toHaveBeenCalledWith(sessionId);
     upstream!.finish();
@@ -120,7 +120,7 @@ function wire(protocol: Protocol, response: ServerResponse) {
   };
 }
 
-it.each<Protocol>(["openai", "openai-responses", "anthropic"])("%s carries live counters through Rust, the host and journal snapshots", async protocol => {
+it.each<Protocol>(["openai", "openai-responses", "anthropic"])("%s carries live counters through the Rust session tail", async protocol => {
   updateGlobalConfig({ defaultApiProviderId: "openai", providerConnections: { openai: {
     providerId: "openai", apiKey: "fixture", baseUrl: `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`,
     extra: { kind: "api", apiFormat: protocol, model: "fixture" },
@@ -130,19 +130,28 @@ it.each<Protocol>(["openai", "openai-responses", "anthropic"])("%s carries live 
     upstream = wire(protocol, response);
     upstream.delta(first);
   };
-  const accepted = await coordinator.submitAsync(sessionId, { message: "Answer" }, "telemetry-test");
-  let snapshot: Awaited<ReturnType<typeof runtimeJournal.snapshotDurable>> | undefined;
+  const accepted = await coordinator.submitAsync(sessionId, { message: "Answer" }, `telemetry-${sessionId}`);
+  const tail = (after: number) => runtimeFacade.sessionTail({ sessionId, runId: accepted.run.id, after, textAfter: after });
+  let cursor = 0;
   await vi.waitFor(async () => {
-    snapshot = await runtimeJournal.snapshotDurable(sessionId);
-    expect(snapshot.liveChunks.find(chunk => chunk.type === "message_delta")?.outputTokens).toBe(countTokens(first.text));
-    expect(snapshot.liveChunks.find(chunk => chunk.type === "thought_delta")?.thinkingTokens).toBe(countTokens(first.thought));
+    const snapshot = await tail(0);
+    expect(snapshot.events).toContainEqual(expect.objectContaining({
+      kind: "message_delta", payload: expect.objectContaining({ outputTokens: countTokens(first.text) }),
+    }));
+    expect(snapshot.events).toContainEqual(expect.objectContaining({
+      kind: "thought_delta", payload: expect.objectContaining({ thinkingTokens: countTokens(first.thought) }),
+    }));
+    cursor = snapshot.events.at(-1)!.seq;
   }, { timeout: 5000 });
   upstream!.delta(second);
-  let records: RuntimeStreamRecord[] = [];
   await vi.waitFor(async () => {
-    records = await runtimeJournal.readDurable(sessionId, snapshot!.cursor);
-    expect(records.some(({ chunk }) => chunk.type === "message_delta" && chunk.outputTokens === countTokens(first.text + second.text))).toBe(true);
-    expect(records.some(({ chunk }) => chunk.type === "thought_delta" && chunk.thinkingTokens === countTokens(first.thought + second.thought))).toBe(true);
+    const { events } = await tail(cursor);
+    expect(events).toContainEqual(expect.objectContaining({
+      kind: "message_delta", payload: expect.objectContaining({ outputTokens: countTokens(first.text + second.text) }),
+    }));
+    expect(events).toContainEqual(expect.objectContaining({
+      kind: "thought_delta", payload: expect.objectContaining({ thinkingTokens: countTokens(first.thought + second.thought) }),
+    }));
   }, { timeout: 5000 });
   const expected = countTokens(first.text + second.text) - countTokens(first.text)
     + countTokens(first.thought + second.thought) - countTokens(first.thought);

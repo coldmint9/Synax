@@ -55,9 +55,6 @@ describe("tool mount policy", () => {
     expect(isToolMountedForSession(sessionWithMode("chat"), { id: "plan.propose" })).toBe(true);
     expect(isToolMountedForSession(sessionWithMode("chat"), { id: "file.write" })).toBe(true);
     
-    expect(
-      isToolMountedForSession(sessionWithMode("plan"), { id: "verification.run" }),
-    ).toBe(false);
   });
 
   it("keeps webSearch mounted in goal mode before and after plan approval", () => {

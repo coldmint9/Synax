@@ -530,6 +530,10 @@ impl V3Store {
         self.writers.lock().get(id).cloned()
     }
 
+    pub(super) fn recovered_revision(&self, id: &str) -> V3Result<u32> {
+        Ok(self.session_writer(id)?.lock().meta.rev)
+    }
+
     
     
     

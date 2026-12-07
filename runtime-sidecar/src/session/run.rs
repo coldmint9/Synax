@@ -31,6 +31,7 @@ use super::model_schema::omit_action_title;
 use super::permissions::{
     self, AnswerKind, AnswerPayload, PendingAnswers, PendingMeta, PermissionRequest,
 };
+use super::presentation::PresentationGateway;
 use super::recorder::{RunRecord, RunRecorder};
 use super::tool_schedule::{CallSharing, MAX_PARALLEL_TOOL_CALLS, ToolCallQueue, call_sharing};
 use super::tools::{
@@ -499,6 +500,10 @@ async fn run_events(
         .await
         .map_err(|error| format!("could not subscribe to the loop: {error}"))?;
     let mut first_context = true;
+    let presentation = plan.routes.contains_key("presentation_select")
+        .then(PresentationGateway::from_env).flatten();
+    let mut presentation_selected = false;
+    let mut prepare_presentation = false;
     let mut acknowledged = AckBatch::default();
     let mut stopping = false;
     
@@ -621,6 +626,13 @@ async fn run_events(
                     if first_context {
                         step.before_model_tools = context.before_model_tools.clone();
                     }
+                    if let Some(gateway) = presentation.as_ref().filter(|_| presentation_selected) {
+                        step.completion_check = true;
+                        if std::mem::take(&mut prepare_presentation) {
+                            let calls = gateway.prepare(session_id, run_id).await?;
+                            step.before_model_tools.extend(calls);
+                        }
+                    }
                     first_context = false;
                     loops
                         .set_context(step)
@@ -631,12 +643,21 @@ async fn run_events(
                 "completion-request" => {
                     let context_id = event["contextId"].as_str().unwrap_or_default();
                     let summary = event["summary"].as_str().unwrap_or_default();
-                    let step = context::build_completion_context(
+                    let mut step = context::build_completion_context(
                         loop_id,
                         context_id,
                         summary,
                         lease.clone(),
                     );
+                    if let Some(gateway) = presentation.as_ref().filter(|_| presentation_selected) {
+                        let review = gateway.review(session_id, run_id, summary).await?;
+                        if let Some(metadata) = review.presentation {
+                            let event = json!({"type":"presentation-reviewed","presentation":metadata});
+                            recorder.record(RunRecord::Event { event: &event })
+                                .map_err(|error| format!("run recorder refused the presentation decision: {error}"))?;
+                        }
+                        step.completion = Some(review.completion);
+                    }
                     loops
                         .set_context(step)
                         .await
@@ -644,7 +665,12 @@ async fn run_events(
                     None
                 }
                 "tool-call" => {
-                    let sharing = call_sharing(event["toolName"].as_str().unwrap_or_default());
+                    let name = event["toolName"].as_str().unwrap_or_default();
+                    if name == "presentation_select" && presentation.is_some() {
+                        presentation_selected = true;
+                        prepare_presentation = true;
+                    }
+                    let sharing = call_sharing(name);
                     start_calls!(queue.push(sharing, event.clone()));
                     None
                 }
@@ -901,7 +927,16 @@ async fn run_tool_call(
     recorder: &dyn RunRecorder,
 ) -> Result<ToolCallOutcome, String> {
     let tool_call_id = event["toolCallId"].as_str().unwrap_or_default();
-    let tool_name = event["toolName"].as_str().unwrap_or_default();
+    let requested_name = event["toolName"].as_str().unwrap_or_default();
+    // Resolve read aliases only when the canonical tool is declared for this run.
+    let tool_name = if matches!(requested_name, "read" | "read_file" | "view" | "view_file")
+        && !gate.plan.routes.contains_key(requested_name)
+        && gate.plan.routes.contains_key("file_read")
+    {
+        "file_read"
+    } else {
+        requested_name
+    };
     let span = tracing::info_span!(
         "session_tool",
         tool_name = %tool_name,

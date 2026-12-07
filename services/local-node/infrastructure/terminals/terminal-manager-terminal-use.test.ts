@@ -16,11 +16,13 @@ afterEach(async () => {
 });
 
 
-function openCat() {
-  return terminalManager.create({
+async function openCat() {
+  const terminal = await terminalManager.create({
     projectId: "terminal-use-test", rootId: "primary", cwd: os.tmpdir(), kind: "service", title: "cat",
-    shell: "/bin/sh", shellArgs: ["-c", "exec cat"],
+    shell: "/bin/sh", shellArgs: ["-c", "stty -echo && printf 'cat-available\\n' && exec cat"],
   });
+  await vi.waitFor(() => expect(terminalManager.snapshot(terminal.id).data).toContain("cat-available"));
+  return terminal;
 }
 
 describe.skipIf(process.platform === "win32")("terminal use primitives", () => {

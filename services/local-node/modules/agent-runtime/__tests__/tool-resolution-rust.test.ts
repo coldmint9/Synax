@@ -7,10 +7,10 @@ import { updateGlobalConfig } from "../../../infrastructure/runtime/config/confi
 import { RunCoordinator } from "../run-coordinator.js";
 import { agentSessionRuntime } from "../session-runtime.js";
 import { agentRuntimeStore as store } from "../session-store.js";
-import { resetAgentRuntimeFixtures } from "./agent-runtime-fixtures.js";
-import { toolRegistry } from "../tool-registry.js";
-import { logger } from "../../../infrastructure/runtime/logger.js";
-import { AgentNotFoundError } from "../runtime-errors.js";
+import { modelToolCalls, resetAgentRuntimeFixtures } from "./agent-runtime-fixtures.js";
+import { selectV3TestHistory } from "../../../../test-fixtures/rust-runtime.js";
+
+selectV3TestHistory();
 
 let root: string;
 let provider: http.Server;
@@ -94,9 +94,9 @@ afterEach(async () => {
 
 it.each([
   { name: "flie_write", apiFormat: "openai" },
-  { name: "file_glob", apiFormat: "openai" },
+  { name: "file_unavailable", apiFormat: "openai" },
   { name: "mcp_disconnected_read", apiFormat: "openai" },
-  { name: "file_glob", apiFormat: "openai-responses" },
+  { name: "file_unavailable", apiFormat: "openai-responses" },
 ] as const)(
   "returns $name failure through $apiFormat and completes the same run after a corrected tool call",
   async ({ name, apiFormat }) => {
@@ -119,11 +119,11 @@ it.each([
         },
       ));
     }
-    const calls = store.listToolCalls(sessionId);
+    const calls = await modelToolCalls(sessionId);
     expect(calls).toHaveLength(2);
     expect(calls).toEqual(expect.arrayContaining([
       expect.objectContaining({ toolId: name, status: "failed", modelToolCallId: "provider-call-1" }),
-      expect.objectContaining({ toolId: "file.read", status: "completed", modelToolCallId: "provider-call-2" }),
+      expect.objectContaining({ toolId: "file_read", status: "completed", modelToolCallId: "provider-call-2" }),
     ]));
     expect(store.getSession(sessionId).blockedReason).toBeNull();
   }, 20_000,
@@ -136,24 +136,16 @@ it("resolves the model's short tool name without a corrective turn", async () =>
   const accepted = await coordinator.submitAsync(sessionId, { message: "Read fixture.txt" }, "resolve-alias");
   await coordinator.waitForIdle();
   expect(store.getRun(accepted.run.id).status).toBe("completed");
-  expect(store.listToolCalls(sessionId)[0]).toMatchObject({
-    toolId: "file.read", status: "completed", modelToolCallId: "provider-call-1",
+  expect((await modelToolCalls(sessionId))[0]).toMatchObject({
+    toolId: "read", status: "completed", modelToolCallId: "provider-call-1",
   });
   expect(requests[1].messages).toContainEqual(expect.objectContaining({
     role: "tool", tool_call_id: "provider-call-1", content: expect.stringContaining("RECOVERED_FILE_CONTENT"),
   }));
 }, 20_000);
 
-it("logs a genuine missing runtime resource with run identity and preserves the failure", async () => {
-  requestedTool = "file_read";
-  const error = new AgentNotFoundError("run_missing_fixture");
-  vi.spyOn(toolRegistry, "execute").mockRejectedValueOnce(error);
-  const log = vi.spyOn(logger, "error");
-  const accepted = await coordinator.submitAsync(sessionId, { message: "Read fixture.txt" }, "missing-runtime-resource");
-  await coordinator.waitForIdle();
-  expect(store.getRun(accepted.run.id)).toMatchObject({ status: "failed", stopReason: error.message });
-  expect(log).toHaveBeenCalledWith(expect.objectContaining({
-    sessionId, runId: accepted.run.id, stepId: expect.any(String), code: "NOT_FOUND", err: error,
-  }), "[agent-runtime] native run failed");
-  expect(requests).toHaveLength(1);
+it("rejects a missing runtime session before contacting the provider", async () => {
+  await expect(coordinator.submitAsync("ars_missing_fixture", { message: "Read fixture.txt" }, "missing-runtime-resource"))
+    .rejects.toMatchObject({ code: "PROJECTION_MISSING" });
+  expect(requests).toEqual([]);
 }, 20_000);

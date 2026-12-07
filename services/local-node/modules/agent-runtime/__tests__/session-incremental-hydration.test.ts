@@ -66,6 +66,11 @@ it("refreshes a retained worker cache when a new run is admitted by the host", a
     session.id,
     { message: "first" },
     "retained-worker-first",
+    "turn",
+    undefined,
+    "agent",
+    undefined,
+    { engine: false },
   );
   await runtimeFacade.admitExecution({
     sessionId: session.id,
@@ -96,6 +101,11 @@ it("refreshes a retained worker cache when a new run is admitted by the host", a
     session.id,
     { message: "second" },
     "retained-worker-second",
+    "turn",
+    undefined,
+    "agent",
+    undefined,
+    { engine: false },
   );
   await workerStore.hydrateExecutionSession(session.id, true);
   expect(workerStore.getRun(second.run.id).id).toBe(second.run.id);

@@ -581,6 +581,7 @@ export interface ToolExecutionInput {
   sessionId: string;
   runId: string | null;
   stepId: string | null;
+  stepIndex?: number;
   toolCallId: string;
   toolId: string;
   category: CapabilityCategory;

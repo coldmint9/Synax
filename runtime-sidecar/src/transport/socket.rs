@@ -1243,6 +1243,13 @@ async fn execute_wire_inner(
             }
         }
         Some(wire_envelope::Body::UiSnapshot(_)) => {
+            let store = hot.store().clone();
+            let id = session_id.clone();
+            match run_blocking(&context.blocking, move || store.session_exists(&id)).await {
+                Ok(false) => return envelope(wire_error("NOT_FOUND", "session was not found")),
+                Ok(true) => {}
+                Err(error) => return envelope(wire_error("STORAGE_UNAVAILABLE", &error.to_string())),
+            }
             match router.ui_snapshot(session_id.clone(), None).await {
                 Ok(snapshot_json) => envelope(wire_envelope::Body::UiSnapshotResponse(
                     WireUiSnapshotResponse { snapshot_json },
@@ -1629,12 +1636,16 @@ async fn execute_wire_inner(
                 
                 let store = store.store().clone();
                 let id = request.id.clone();
-                return match run_blocking(&context.blocking, move || store.session_summary(&id))
+                return match run_blocking(&context.blocking, move || {
+                    let row = store.session_summary(&id)?;
+                    let exists = row.is_some() || store.session_exists(&id);
+                    Ok::<_, crate::storage::jsonl::JsonlError>((row, exists))
+                })
                     .await
                 {
-                    Ok(Ok(row)) => {
+                    Ok(Ok((row, exists))) => {
                         let sessions_json = serde_json::to_vec(&serde_json::json!({
-                            "items": row.into_iter().collect::<Vec<_>>(), "single": true, "loading": false,
+                            "items": row.into_iter().collect::<Vec<_>>(), "single": true, "loading": false, "exists": exists,
                         })).unwrap_or_default();
                         WireEnvelope {
                             request_id,

@@ -61,6 +61,7 @@ import { hasBackgroundBashOperator } from "./tools/bash-command-policy.js";
 import { classifyTool } from "./tool-placement.js";
 import { attachmentReadResult } from "./media-tool-content.js";
 import { toolRegistry } from "./tool-registry.js";
+import { checkPresentationCompletion, pendingPresentationSkillLoads, presentationDecision } from "./presentation-runtime.js";
 import type { AgentRunStreamChunk, ToolCallRecord } from "./contracts.js";
 
 export { GATEWAY_TOOL_EXECUTE_PATH };
@@ -105,6 +106,7 @@ export interface ToolExecuteActiveRun {
   runId: string;
   
   stepId?: string;
+  stepIndex?: number;
 }
 
 
@@ -333,6 +335,7 @@ function newestStep(
 interface ResolvedRunStep {
   runId: string;
   stepId: string;
+  stepIndex?: number;
 }
 
 
@@ -348,35 +351,32 @@ async function resolveActiveStep(
   if (!runId) return undefined;
   const local = source.localSteps?.(sessionId, runId);
   const localStep = local ? newestStep(local, runId) : undefined;
-  if (localStep) return { runId, stepId: localStep.id };
+  if (localStep) return { runId, stepId: localStep.id, stepIndex: localStep.index };
   
   
   
   if (active?.runId === runId && active.stepId)
-    return { runId, stepId: active.stepId };
+    return { runId, stepId: active.stepId, stepIndex: active.stepIndex };
   const step = newestStep(await source.listSteps(sessionId), runId);
-  return step ? { runId, stepId: step.id } : undefined;
+  return step ? { runId, stepId: step.id, stepIndex: step.index } : undefined;
 }
 
 
 
 
 
-function liveStepId(
+function liveStep(
   snapshot: {
     liveChunks: readonly AgentRunStreamChunk[];
     completedStepIds: readonly string[];
   },
   runId: string,
-): string | undefined {
-  for (const chunk of snapshot.liveChunks) {
-    if (chunk.type !== "step_started") continue;
-    if (chunk.step.runId !== runId) return undefined;
-    return snapshot.completedStepIds.includes(chunk.step.id)
-      ? undefined
-      : chunk.step.id;
-  }
-  return undefined;
+) {
+  const openStep = snapshot.liveChunks.findLast(chunk =>
+    chunk.type === "step_started" && chunk.step.runId === runId &&
+      !snapshot.completedStepIds.includes(chunk.step.id),
+  );
+  return openStep?.type === "step_started" ? openStep.step : undefined;
 }
 
 
@@ -385,8 +385,8 @@ const authoritativeSteps: ToolExecuteStepSource = {
     const snapshot = await runtimeSessionControl.uiSnapshotAuthoritative(sessionId);
     const runId = snapshot.session.activeRunId;
     if (typeof runId !== "string" || !runId) return null;
-    const stepId = liveStepId(snapshot, runId);
-    return stepId ? { runId, stepId } : { runId };
+    const step = liveStep(snapshot, runId) ?? await tailStep(sessionId, runId).catch(() => undefined);
+    return step ? { runId, stepId: step.id, stepIndex: step.index } : { runId };
   },
   async listSteps(sessionId) {
     return (await runtimeHistory.listHistoryObjects(
@@ -402,6 +402,23 @@ const authoritativeSteps: ToolExecuteStepSource = {
     return agentRuntimeStore.listRunSteps(runId);
   },
 };
+
+const liveStepEventSchema = z.object({ step: z.object({
+  id: z.string().min(1), runId: z.string(), index: z.number().int().nonnegative(),
+}) });
+
+async function tailStep(sessionId: string, runId: string) {
+  let tail = await runtimeSessionControl.sessionTail({ sessionId, runId, after: 0, textAfter: 0 });
+  if (tail.reset && tail.resumeAfter !== undefined) {
+    const after = tail.resumeAfter;
+    tail = await runtimeSessionControl.sessionTail({ sessionId, runId, after, textAfter: after });
+  }
+  if (tail.reset || tail.state === "finished") return;
+  const latest = tail.events.findLast(event => event.kind === "step_started" || event.kind === "step_completed");
+  if (latest?.kind !== "step_started") return;
+  const parsed = liveStepEventSchema.safeParse(latest.payload);
+  if (parsed.success && parsed.data.step.runId === runId) return parsed.data.step;
+}
 
 
 function isDelegationStart(toolId: string, input: unknown): boolean {
@@ -486,6 +503,7 @@ function registeredRunner(source: ToolExecuteStepSource): ToolExecuteRunner {
       sessionId: context.sessionId,
       runId: resolved?.runId ?? context.runId,
       stepId: requested ?? resolved?.stepId ?? null,
+      ...(resolved?.stepIndex !== undefined ? { stepIndex: resolved.stepIndex } : {}),
       toolCallId: context.toolCallId,
       toolId: target.id,
       category: target.category,
@@ -884,6 +902,23 @@ export function createToolExecuteRoutes(
   }
 
   routes.post(GATEWAY_TOOL_EXECUTE_PATH, createToolExecuteHandler(options));
+  controlPost("/gateway/presentation", z.object({
+    sessionId: z.string().min(1).max(200),
+    runId: z.string().min(1).max(200),
+    content: z.string().optional(),
+  }), (c, { sessionId, runId, content }) => {
+    if (agentRuntimeStore.tryGetSession(sessionId)?.activeRunId !== runId)
+      return c.json({ error: "The presentation no longer belongs to the active run." }, 409);
+    if (content !== undefined) {
+      const review = checkPresentationCompletion(sessionId, content);
+      return c.json({ ...review, presentation: presentationDecision(sessionId) });
+    }
+    return c.json(pendingPresentationSkillLoads(sessionId).map(call => ({
+      id: call.id,
+      name: "skill_load",
+      input: call.args,
+    })));
+  });
   controlPost(GATEWAY_BACKGROUND_START_PATH, backgroundStartSchema, async (c, body) => {
     try {
       const { sessionId, runId, watch, command, cwd, stdin } = body;
