@@ -352,18 +352,10 @@ class TerminalManager {
         const snapshot = this.authoritativeSnapshot(entry);
         try {
           await this.persistAuthoritative(snapshot.info, snapshot.output);
-          entry.persistedSignature = this.durableSignature(entry.info);
-          if (
-            entry.sequence === snapshot.output.sequence &&
-            entry.info.state === snapshot.info.state &&
-            entry.info.endedAt === snapshot.info.endedAt &&
-            entry.info.cols === snapshot.info.cols &&
-            entry.info.rows === snapshot.info.rows
-          ) {
-            entry.dirty = false;
-          } else {
-            entry.authoritativeFlushQueued = true;
-          }
+          entry.persistedSignature = this.durableSignature(snapshot.info);
+          // Scrollback stays in memory. Only a change to durable metadata needs another write.
+          entry.dirty = this.durableSnapshotDue(entry);
+          entry.authoritativeFlushQueued = entry.dirty;
         } catch {
           
           entry.dirty = true;
