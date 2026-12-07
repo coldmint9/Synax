@@ -60,6 +60,7 @@ vi.mock("../composer/AgentComposer", () => ({
     onQuickActionSelect?: (action: QuickAction) => void;
     onContentChange: (value: string) => void;
     onSubmit: () => void;
+    onStop?: () => void;
     disabled: boolean;
     submitting: boolean;
     sessionId?: string;
@@ -110,6 +111,7 @@ vi.mock("../composer/AgentComposer", () => ({
           Run quick action
         </button>
       ) : null}
+      {props.isGenerating && props.onStop ? <button type="button" onClick={props.onStop}>Stop</button> : null}
       <button type="submit" disabled={props.disabled} aria-busy={props.submitting}>
         Send
       </button>
@@ -1347,3 +1349,42 @@ describe("SessionComposer error notice", () => {
   });
 });
 
+
+it("returns to normal send for a manually stopped run", () => {
+  renderComposer({ ...session, status: "interrupted", sessionMetadata: {
+    mode: "chat", manualStop: { at: "2026-12-07T00:00:00Z", reason: "Stopped by user." },
+  } });
+  expect(document.querySelector("form")).toHaveAttribute("data-resumable", "false");
+  expect(document.querySelector("form")).toHaveAttribute("data-generating", "false");
+});
+
+it("releases a pending submission on Stop and ignores its late failure during the next send", async () => {
+  let rejectFirst: (error: Error) => void = () => {};
+  let finishSecond: () => void = () => {};
+  const submit = vi.fn()
+    .mockImplementationOnce(() => new Promise<void>((_, reject) => { rejectFirst = reject; }))
+    .mockImplementationOnce(() => new Promise<void>((resolve) => { finishSecond = resolve; }));
+  const stop = vi.fn(async () => {
+    useAgentSessionStore.getState().patchSession(session.id, {
+      status: "interrupted", activeRunId: null,
+      sessionMetadata: { manualStop: { at: "2026-12-07T00:00:00Z", reason: "Stopped by user." } },
+    });
+  });
+  useAgentSessionStore.setState({ submitOrEnqueueSessionInput: submit, cancelSessionRun: stop });
+  const { container } = render(<MemoryRouter><LiveComposer /></MemoryRouter>);
+  const input = screen.getByRole("textbox", { name: "Message" });
+  fireEvent.change(input, { target: { value: "First request" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+  expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+  fireEvent.change(input, { target: { value: "Second request" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
+  await act(async () => rejectFirst(new Error("Stopped first request")));
+  expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute("aria-busy", "true");
+  expect(input).toHaveValue("");
+  expect(container.querySelector(".agent-composer-notice")).toBeNull();
+  await act(async () => finishSecond());
+  expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute("aria-busy", "false");
+});

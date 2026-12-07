@@ -90,9 +90,7 @@ const INPUT_QUEUE_POINTER: &str = "/metadata/runtime/inputQueue";
 
 
 const INPUT_QUEUE_SNAPSHOT_BYTES: usize = 32 * 1024;
-
-
-
+/// Background grace period for cancelled providers and tools to exit.
 const STOP_DRIVER_TIMEOUT: Duration = Duration::from_secs(10);
 
 const REASONING_EFFORTS: [&str; 6] = ["none", "low", "medium", "high", "xhigh", "max"];
@@ -225,7 +223,7 @@ struct StartedRun {
     cancel: Cancellation,
     run: RunRequest,
     recorder: Arc<dyn RunRecorder>,
-    terminal: RunTerminal,
+    terminal: Arc<RunTerminal>,
     
     done_tx: watch::Sender<bool>,
 }
@@ -243,6 +241,14 @@ struct DriverHandle {
     
     
     policy: SharedPolicy,
+    termination: Option<Arc<DriverTermination>>,
+}
+
+struct DriverTermination {
+    session_id: String,
+    request_id: Option<String>,
+    recorder: Arc<dyn RunRecorder>,
+    terminal: Arc<RunTerminal>,
 }
 
 
@@ -710,6 +716,7 @@ struct RunTerminal {
     
     document: Option<Value>,
     written: AtomicBool,
+    closing: tokio::sync::Mutex<()>,
 }
 
 impl RunTerminal {
@@ -718,7 +725,31 @@ impl RunTerminal {
             run,
             document,
             written: AtomicBool::new(false),
+            closing: tokio::sync::Mutex::new(()),
         }
+    }
+
+    async fn finish_recorded(
+        &self,
+        recorder: &dyn RunRecorder,
+        outcome: RunOutcome,
+    ) -> (RunOutcome, bool) {
+        let _closing = self.closing.lock().await;
+        if self.written.load(Ordering::SeqCst) {
+            return (outcome, false);
+        }
+        let outcome = match recorder
+            .close_with(outcome.status(), outcome.reason())
+            .await
+        {
+            Ok(()) => outcome,
+            Err(error) => {
+                tracing::error!(error = %error, "Run recorder could not close");
+                RunOutcome::failed(RECORD_FAILED_REASON)
+            }
+        };
+        let settled = self.finish_once(&outcome).await;
+        (outcome, settled)
     }
 
     
@@ -732,10 +763,14 @@ impl RunTerminal {
         if self.written.swap(true, Ordering::SeqCst) {
             return false;
         }
-        match &self.run {
+        let settled = match &self.run {
             Some(run) => run.finish(self.document.as_ref(), outcome).await,
             None => true,
+        };
+        if !settled {
+            self.written.store(false, Ordering::SeqCst);
         }
+        settled
     }
 }
 
@@ -1424,7 +1459,7 @@ impl SessionEngine {
             tools: plan.classes.clone(),
         };
         
-        let terminal = RunTerminal::new(persisted, run_document);
+        let terminal = Arc::new(RunTerminal::new(persisted, run_document));
         
         let mut recorder_shape = Some(recorder_shape);
         let recorder = requested_run_id.as_deref().map(|run_id| {
@@ -1486,6 +1521,16 @@ impl SessionEngine {
             accepted: true,
             queued: false,
         };
+
+        let recorder = recorder.unwrap_or_else(|| {
+            self.run_recorder(
+                persist,
+                &session_id,
+                &run_id,
+                None,
+                recorder_shape.take().unwrap_or_default(),
+            )
+        });
         let (done_tx, done) = watch::channel(false);
         
         let registered = {
@@ -1503,6 +1548,12 @@ impl SessionEngine {
                         cancel: cancel.clone(),
                         done: done.clone(),
                         policy: Arc::clone(&policy),
+                        termination: Some(Arc::new(DriverTermination {
+                            session_id: session_id.clone(),
+                            request_id: request_id.clone(),
+                            recorder: Arc::clone(&recorder),
+                            terminal: Arc::clone(&terminal),
+                        })),
                     },
                 );
                 if let Some(request_id) = request_id.as_deref() {
@@ -1523,7 +1574,7 @@ impl SessionEngine {
                 );
             }
             let outcome = RunOutcome::failed(START_FAILED_REASON);
-            close_recorder(recorder.as_ref(), &outcome).await;
+            close_recorder(Some(&recorder), &outcome).await;
             terminal.finish_once(&outcome).await;
             return Err(SessionError::new(
                 SessionErrorCode::RequestAlreadyCompleted,
@@ -1537,16 +1588,6 @@ impl SessionEngine {
             loop_id = %loop_id,
             "Session run accepted"
         );
-        
-        let recorder = recorder.unwrap_or_else(|| {
-            self.run_recorder(
-                persist,
-                &session_id,
-                &run_id,
-                None,
-                recorder_shape.take().unwrap_or_default(),
-            )
-        });
         let run = RunRequest {
             loop_id: loop_id.clone(),
             session_id: session_id.clone(),
@@ -1725,28 +1766,7 @@ impl SessionEngine {
             }
         };
         cancel.cancel();
-        
-        let outcome = match recorder
-            .close_with(outcome.status(), outcome.reason())
-            .await
-        {
-            Ok(()) => outcome,
-            Err(error) => {
-                tracing::error!(
-                    event = "session.record_close_failed",
-                    session_id = %session_id,
-                    run_id = %run_id,
-                    loop_id = %loop_id,
-                    error = %error,
-                    "Run recorder could not persist the run; failing it"
-                );
-                match outcome {
-                    RunOutcome::Failed { .. } => outcome,
-                    _ => RunOutcome::failed(RECORD_FAILED_REASON),
-                }
-            }
-        };
-        let settled = terminal.finish_once(&outcome).await;
+        let (outcome, settled) = terminal.finish_recorded(recorder.as_ref(), outcome).await;
         
         
         crate::storage::v3::seal_queue::notify_run_finished(&session_id);
@@ -1766,11 +1786,19 @@ impl SessionEngine {
         if let Some(projection) = projection {
             self.record_queue_release(&session_id, projection).await;
         }
+        if settled && let Some(generation) = tool_host_generation {
+            self.release_tool_host_after_idle(&session_id, generation);
+        }
         
-        if let (Some(tool_host), Some(generation)) = (&self.tool_host, tool_host_generation) {
+        let _ = done_tx.send(true);
+        next
+    }
+
+    fn release_tool_host_after_idle(&self, session_id: &str, generation: u64) {
+        if let Some(tool_host) = &self.tool_host {
             let tool_host = Arc::clone(tool_host);
             let idle = tool_host.idle_release();
-            let session_id = session_id.clone();
+            let session_id = session_id.to_owned();
             tokio::spawn(async move {
                 tokio::time::sleep(idle).await;
                 match tool_host
@@ -1793,9 +1821,6 @@ impl SessionEngine {
                 }
             });
         }
-        
-        let _ = done_tx.send(true);
-        next
     }
 
     
@@ -2061,8 +2086,9 @@ impl SessionEngine {
     ) -> Result<bool, SessionError> {
         if request_id.is_empty()
             || request_id.len() > MAX_ID_BYTES
-            || input.message.trim().is_empty()
-            || input.message.len() > 32 * 1024
+            || (input.user_input.is_none()
+                && (input.message.trim().is_empty() || input.message.len() > 32 * 1024))
+            || input.message.len() > 512 * 1024
             || input
                 .run_id
                 .as_ref()
@@ -2081,8 +2107,52 @@ impl SessionEngine {
         let Some(SessionOwner::Running { loop_id }) = owner else {
             return Ok(false);
         };
+        let mut parts = Vec::new();
+        let mut record = None;
+        if let Some(turn) = &input.user_input {
+            let run_id = input.run_id.as_deref().ok_or_else(|| {
+                SessionError::new(
+                    SessionErrorCode::InvalidInput,
+                    "user guidance requires a run id",
+                )
+            })?;
+            let mut message = opening_message(session_id, run_id, None, turn).ok_or_else(|| {
+                SessionError::new(SessionErrorCode::InvalidInput, "empty user guidance")
+            })?;
+            message["id"] = json!(format!("msg_steer_{request_id}"));
+            message["metadata"]["requestId"] = json!(request_id);
+            record = Some(message);
+            parts = if turn.content_parts.is_empty() {
+                vec![json!({"type":"text","text":turn.message})]
+            } else if turn.content_parts.iter().all(|part| part["type"] == "text") {
+                turn.content_parts.clone()
+            } else {
+                let (budget, image) =
+                    self.loops
+                        .run_input_media_policy(&loop_id)
+                        .await
+                        .map_err(|e| {
+                            SessionError::new(SessionErrorCode::InvalidInput, e.to_string())
+                        })?;
+                let prompt = vec![json!({"role":"user","content":turn.content_parts})];
+                let mut prepared = if let Some(history) = &self.history {
+                    history
+                        .prepare_prompt(prompt, budget, image)
+                        .await
+                        .map_err(|e| {
+                            SessionError::new(SessionErrorCode::InvalidInput, e.to_string())
+                        })?
+                } else {
+                    super::history::apply_media_budget(None, prompt, budget, image.as_ref()).0
+                };
+                prepared[0]["content"]
+                    .as_array_mut()
+                    .map(std::mem::take)
+                    .unwrap_or_default()
+            };
+        }
         self.loops
-            .deliver_run_input(&loop_id, session_id, request_id, input)
+            .deliver_run_input(&loop_id, session_id, request_id, input, parts, record)
             .await
             .map_err(|error| SessionError::new(SessionErrorCode::InvalidInput, error.to_string()))
     }
@@ -2117,55 +2187,69 @@ impl SessionEngine {
         true
     }
 
-    
+    /// End the run before waiting for its cancelled provider and tools to exit.
     pub(crate) async fn stop(&self, loop_id: &str) -> Result<(), SessionError> {
         validate_id("loopId", loop_id)?;
         let driver = self.state().drivers.get(loop_id).cloned();
-        let mut done = match driver {
-            Some(driver) => {
-                
-                driver.cancel.cancel();
-                Some(driver.done)
-            }
-            None => None,
-        };
-        match self.loops.cancel(loop_id).await {
-            
-            Err(error) if is_loop_gone(error.as_ref()) => {}
-            Err(error) => {
-                tracing::warn!(
-                    event = "session.stop_failed",
+        let mut persisted = true;
+        if let Some(driver) = &driver {
+            driver.cancel.cancel();
+            if let Some(termination) = &driver.termination {
+                let (outcome, settled) = termination
+                    .terminal
+                    .finish_recorded(
+                        termination.recorder.as_ref(),
+                        RunOutcome::interrupted(RUN_INTERRUPTED_REASON),
+                    )
+                    .await;
+                if !settled && let Some(run) = &termination.terminal.run {
+                    persisted =
+                        !run.router
+                            .snapshot(run.session_id.clone())
+                            .await
+                            .is_ok_and(|snapshot| {
+                                snapshot.active_run_id.as_deref() == Some(run.run_id.as_str())
+                            });
+                }
+                let scope_generation = self
+                    .tool_host
+                    .as_ref()
+                    .and_then(|host| host.generation_snapshot(&termination.session_id));
+                release_run(
+                    &self.state,
+                    &termination.session_id,
                     loop_id,
-                    error_kind = crate::logging::error_kind(error.as_ref()),
-                    "Agent loop did not stop"
+                    termination.request_id.as_deref(),
+                    &outcome,
+                    settled,
                 );
-                return Err(SessionError::new(
-                    SessionErrorCode::LoopStopFailed,
-                    error.to_string(),
-                ));
+                if settled && let Some(generation) = scope_generation {
+                    self.release_tool_host_after_idle(&termination.session_id, generation);
+                }
             }
-            Ok(()) => {}
         }
-        if let Some(done) = done.as_mut() {
-            if tokio::time::timeout(STOP_DRIVER_TIMEOUT, wait_for_driver(done))
-                .await
-                .is_err()
-            {
-                
-                tracing::error!(
-                    event = "session.stop_driver_timeout",
-                    loop_id,
-                    timeout_ms = STOP_DRIVER_TIMEOUT.as_millis() as u64,
-                    "Run driver did not observe cancellation before the timeout"
-                );
-                return Err(SessionError::new(
-                    SessionErrorCode::StopDriverTimeout,
-                    format!(
-                        "run driver for {loop_id} did not stop within {}s",
-                        STOP_DRIVER_TIMEOUT.as_secs()
-                    ),
-                ));
+        let loops = self.loops.clone();
+        let loop_id = loop_id.to_owned();
+        tokio::spawn(async move {
+            if let Err(error) = loops.cancel(&loop_id).await {
+                if !is_loop_gone(error.as_ref()) {
+                    tracing::warn!(loop_id, error = %error, "Cancelled loop cleanup failed");
+                }
             }
+            if let Some(mut driver) = driver {
+                if tokio::time::timeout(STOP_DRIVER_TIMEOUT, wait_for_driver(&mut driver.done))
+                    .await
+                    .is_err()
+                {
+                    tracing::warn!(loop_id, "Cancelled driver cleanup continues in background");
+                }
+            }
+        });
+        if !persisted {
+            return Err(SessionError::new(
+                SessionErrorCode::LoopStopFailed,
+                "The cancelled run could not be persisted as stopped",
+            ));
         }
         Ok(())
     }
@@ -2835,6 +2919,12 @@ fn release_run(
             
             state.submits.forget(request_id);
         }
+    }
+    // A logically stopped driver can finish after another run already owns
+    // this session. It must not drain that run's queue or release its slot.
+    if !matches!(state.sessions.get(session_id), Some(SessionOwner::Running { loop_id: owner }) if owner == loop_id)
+    {
+        return DrainedQueue::default();
     }
     if !settled {
         if let Some(SessionOwner::Running { loop_id: owner }) = state.sessions.get(session_id)
@@ -4783,7 +4873,14 @@ data: {"type":"response.completed","response":{"usage":{"input_tokens":10,"outpu
             let gate = Arc::new(tokio::sync::Notify::new());
             let (base_url, requests, bodies, provider_task) =
                 gated_scripted_provider(TEXT_SSE, TEXT_SSE, Some(gate.clone())).await;
-            let runtime = persisted_runtime().await;
+            let v3 = v3_history_runtime().await;
+            let history = v3.engine.history_writer.clone().expect("history writer");
+            let runtime = PersistedRuntime {
+                engine: v3.engine,
+                router: v3.router,
+                store: v3.ops,
+                _dir: v3._dir,
+            };
             let request = persisted_scoped_request(
                 &runtime,
                 Some(&base_url),
@@ -4808,6 +4905,7 @@ data: {"type":"response.completed","response":{"usage":{"input_tokens":10,"outpu
             let note = |run_id: &str, message: &str| RunInput {
                 run_id: Some(run_id.into()),
                 message: message.into(),
+                user_input: None,
                 replace_key: Some("graph-1".into()),
                 wake_on_finish,
             };
@@ -4834,6 +4932,24 @@ data: {"type":"response.completed","response":{"usage":{"input_tokens":10,"outpu
                         .unwrap()
                 );
             }
+            if wake_on_finish {
+                for _ in 0..2 {
+                    let guidance = RunInput {
+                        run_id: Some("r_1".into()),
+                        message: String::new(),
+                        user_input: Some(input_with("guide this same run")),
+                        replace_key: None,
+                        wake_on_finish: true,
+                    };
+                    assert!(
+                        runtime
+                            .engine
+                            .deliver_run_input("s_1", "guide-1", guidance)
+                            .await
+                            .unwrap()
+                    );
+                }
+            }
             gate.notify_one();
             wait_for_run_finished(&runtime).await;
             provider_task.abort();
@@ -4853,10 +4969,22 @@ data: {"type":"response.completed","response":{"usage":{"input_tokens":10,"outpu
                     .count(),
                 1
             );
+            let messages = history_items(&history, "s_1", "list_messages").await;
+            let guidance: Vec<_> = messages
+                .iter()
+                .filter(|m| m["metadata"]["requestId"] == "guide-1")
+                .collect();
+            assert_eq!(guidance.len(), usize::from(wake_on_finish));
+            if let Some(message) = guidance.first() {
+                assert_eq!(message["content"], "guide this same run");
+                assert_eq!(message["role"], "user");
+                assert_eq!(message["runId"], "r_1");
+            }
             let bodies = bodies.lock().unwrap();
             assert_eq!(bodies.len(), if wake_on_finish { 2 } else { 1 });
             if wake_on_finish {
                 let request = bodies[1].to_string();
+                assert_eq!(request.matches("guide this same run").count(), 1);
                 assert_eq!(request.matches("current note").count(), 1);
                 assert!(!request.contains("obsolete note"));
                 assert!(!request.contains("foreign input"));
@@ -6115,7 +6243,14 @@ data: [DONE]
         input.content_parts = vec![json!({"type": "text", "text": "look"}), image_part()];
 
         let prompt = engine
-            .resolve_initial_prompt(SessionMode::New, "s_1", &context(), &input, None, &provider())
+            .resolve_initial_prompt(
+                SessionMode::New,
+                "s_1",
+                &context(),
+                &input,
+                None,
+                &provider(),
+            )
             .await
             .expect("initial prompt");
 
@@ -8388,11 +8523,17 @@ data: [DONE]
             .await
             .expect("the driver reaches the recorder")
             .expect("recorder watch");
-        runtime
+        let mut done = runtime
             .engine
-            .stop(&receipt.loop_id)
-            .await
-            .expect("driver stops");
+            .state()
+            .drivers
+            .get(&receipt.loop_id)
+            .map(|driver| driver.done.clone());
+        if let Some(done) = done.as_mut() {
+            tokio::time::timeout(Duration::from_secs(5), wait_for_driver(done))
+                .await
+                .expect("panicking driver finishes");
+        }
 
         let snapshot = runtime.router.snapshot("s_1").await.expect("snapshot");
         assert_eq!(snapshot.active_run_id, None);
@@ -8433,6 +8574,7 @@ data: [DONE]
                 cancel: Cancellation::new(),
                 done,
                 policy: Arc::clone(&live),
+                termination: None,
             },
         );
 
@@ -8456,27 +8598,99 @@ data: [DONE]
         drop(done_tx);
     }
 
-    #[tokio::test(start_paused = true)]
-    async fn stop_reports_a_timeout_when_the_driver_never_finishes() {
-        let engine = engine();
+    #[tokio::test]
+    async fn stop_releases_admission_before_a_stuck_driver_finishes() {
+        let (base_url, _seen, _release, _bodies, provider_task) = gated_provider().await;
+        let runtime = persisted_runtime().await;
+        let engine = &runtime.engine;
+        let request = persisted_request(&runtime, "submit:stuck", "r_stuck").await;
+        let admitted = engine
+            .admit(
+                "s_1",
+                Some("submit:stuck"),
+                Some("r_stuck"),
+                &request.input,
+                true,
+                request.run_document.as_ref(),
+                request.epoch,
+                request.revision,
+            )
+            .await
+            .expect("admission");
+        let terminal = Arc::new(RunTerminal::new(admitted.persisted, request.run_document));
         let (done_tx, done) = watch::channel(false);
         let cancel = Cancellation::new();
+        engine.state().sessions.insert(
+            "s_1".into(),
+            SessionOwner::Running {
+                loop_id: "aloop_stuck".into(),
+            },
+        );
         engine.state().drivers.insert(
             "aloop_stuck".into(),
             DriverHandle {
                 cancel: cancel.clone(),
-                done,
+                done: done.clone(),
                 policy: Arc::new(RwLock::new(policy())),
+                termination: Some(Arc::new(DriverTermination {
+                    session_id: "s_1".into(),
+                    request_id: Some("submit:stuck".into()),
+                    recorder: Arc::new(NullRecorder),
+                    terminal,
+                })),
             },
         );
-
-        let error = engine.stop("aloop_stuck").await.expect_err("timeout");
-        assert_eq!(error.code, SessionErrorCode::StopDriverTimeout);
+        engine.stop("aloop_stuck").await.expect("logical stop");
+        assert!(cancel.is_cancelled());
+        assert!(!*done.borrow(), "the old driver has not exited");
         assert!(
-            cancel.is_cancelled(),
-            "the tool token must be cancelled even when the driver is stuck"
+            runtime
+                .router
+                .snapshot("s_1")
+                .await
+                .expect("snapshot")
+                .active_run_id
+                .is_none()
+        );
+        let second = engine
+            .submit(
+                persisted_scoped_request(
+                    &runtime,
+                    Some(&base_url),
+                    "submit:new",
+                    "r_new",
+                    input_with("new turn"),
+                )
+                .await,
+            )
+            .await
+            .expect("new run admitted while the old driver is still alive");
+        assert!(!second.queued);
+        assert_eq!(
+            runtime
+                .router
+                .snapshot("s_1")
+                .await
+                .expect("snapshot")
+                .active_run_id
+                .as_deref(),
+            Some("r_new")
+        );
+        let stale = release_run(
+            &engine.state,
+            "s_1",
+            "aloop_stuck",
+            Some("submit:stuck"),
+            &RunOutcome::interrupted(RUN_INTERRUPTED_REASON),
+            false,
+        );
+        assert!(stale.next.is_none());
+        assert!(
+            matches!(engine.state().sessions.get("s_1"), Some(SessionOwner::Running { loop_id }) if loop_id == &second.loop_id)
         );
         drop(done_tx);
+        engine.stop(&second.loop_id).await.expect("new run stopped");
+        provider_task.abort();
     }
 
     #[tokio::test]
@@ -8495,6 +8709,7 @@ data: [DONE]
                 cancel: cancel.clone(),
                 done,
                 policy: Arc::new(RwLock::new(policy())),
+                termination: None,
             },
         );
 

@@ -79,7 +79,6 @@ describe("workspace session activity", () => {
       "running",
       "waiting_permission",
       "waiting_input",
-      "paused",
       "interrupted",
       "completed",
       "failed",
@@ -167,24 +166,23 @@ describe("workspace session activity", () => {
     });
   });
 
-  it("keeps resting work and prompts counted whatever the read state", () => {
+  it("counts prompts and queued work without retaining a stopped reminder", () => {
     const badge = projectSessionBadge({
       sessions: [
         row("input", "waiting_input"),
         row("approval", "waiting_permission"),
-        row("paused", "paused"),
         row("interrupted", "interrupted"),
         row("queued", "queued"),
         row("stopping", "stopping"),
       ],
-      readMarkers: { input: updatedAt, approval: updatedAt, paused: updatedAt },
+      readMarkers: { input: updatedAt, approval: updatedAt },
     });
     expect(badge).toEqual({
-      waitingInput: 4,
+      waitingInput: 2,
       unreadFailed: 0,
       running: 2,
       unreadCompleted: 0,
-      total: 6,
+      total: 4,
     });
   });
 

@@ -61,7 +61,7 @@ async function closeParkedQuestion(
   if (session.pendingResumeToken !== `interaction:${interaction.id}`) return;
   await runtimeSessionControl.stopSessionAuthoritative(
     sessionId,
-    "paused",
+    "interrupted",
     "The saved question was cancelled.",
   );
 }

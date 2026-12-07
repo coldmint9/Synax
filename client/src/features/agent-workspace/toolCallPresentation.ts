@@ -137,8 +137,6 @@ const ALIASES: Record<string, [string, string, IconComponent]> = {
   "get_desktop_state": ["查看桌面状态", "Inspect desktop", Monitor],
   "get_screen_size": ["获取屏幕尺寸", "Get screen size", Monitor],
   "find_references": ["查找代码引用", "Find references", Search],
-  "get_code_knowledge": ["查询代码知识", "Explore code knowledge", Search],
-  "get_api_by_path": ["查看接口信息", "Inspect API", Search],
 };
 
 const ACTION_ALIASES: Record<string, Record<string, [string, string, IconComponent]>> = {
@@ -313,6 +311,7 @@ const TOOL_ID_SPELLINGS: Record<string, string> = {
   file_delete: "file.delete",
   agent_execute: "agent.execute",
   agent_discover: "agent.discover",
+  skill_load: "skill.load",
   grep_search: "grep.search",
   web_search: "web.search",
   python_run: "python.run",

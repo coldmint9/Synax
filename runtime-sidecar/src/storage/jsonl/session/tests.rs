@@ -2054,3 +2054,33 @@ fn a_replayed_finish_tolerates_a_rebuilt_run_document() {
     ));
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn a_stale_stop_patch_cannot_end_the_next_run() {
+    let (dir, ops) = started("stop-run-identity");
+    let fence = ops.snapshot("s").unwrap();
+    let error = ops
+        .control(
+            "s",
+            "old-stop",
+            fence.epoch,
+            fence.revision,
+            "session_patch",
+            &serde_json::to_vec(&json!({
+                "expectedRunId": "old-run",
+                "patch": {"status":"interrupted", "activeRunId":null}
+            }))
+            .unwrap(),
+        )
+        .expect_err("stale run");
+    assert!(error.to_string().contains("RUN_CHANGED:"));
+    assert_eq!(
+        ops.snapshot("s").unwrap().active_run_id.as_deref(),
+        Some("r")
+    );
+    let view: serde_json::Value =
+        serde_json::from_slice(&ops.ui_snapshot("s", None).unwrap()).unwrap();
+    assert_eq!(view["session"]["status"], "running");
+    drop(ops);
+    std::fs::remove_dir_all(dir).unwrap();
+}

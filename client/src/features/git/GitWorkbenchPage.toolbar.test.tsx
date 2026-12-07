@@ -43,14 +43,14 @@ beforeEach(() => {
         role: "primary",
         status: "available",
         name: "Synax",
-        path: "/Users/mint/workspace/synax",
+        path: "/Users/developer/workspace/synax",
       },
       {
         id: "other",
         role: "reference",
         status: "available",
         name: "packages-and-runtime-helpers",
-        path: "/Users/mint/workspace/synax-harness-desktop-runtime-and-packages",
+        path: "/Users/developer/workspace/synax-harness-desktop-runtime-and-packages",
       },
     ],
   } as Awaited<ReturnType<typeof projectApi.getWorkspace>>);

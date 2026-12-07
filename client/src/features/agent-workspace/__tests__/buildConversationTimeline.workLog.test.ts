@@ -200,12 +200,12 @@ describe("buildConversationTimeline work logs", () => {
       );
 
     
-    for (const status of ["paused", "interrupted", "running", "completed"] as const) {
+    for (const status of ["interrupted", "running", "completed"] as const) {
       expect(buildWith("cancelled", status).some((entry) => entry.kind === "work_log")).toBe(false);
       expect(buildWith("interrupted", status).some((entry) => entry.kind === "work_log")).toBe(false);
     }
     
-    expect(buildWith("completed", "paused").map((entry) => entry.kind)).toEqual(["work_log"]);
+    expect(buildWith("completed", "interrupted").map((entry) => entry.kind)).toEqual(["work_log"]);
     expect(buildWith("completed", "running").map((entry) => entry.kind)).toEqual(["work_log"]);
   });
 

@@ -1,9 +1,9 @@
+import { BROWSER_MCP_ID } from "../../../../mcp/browser/browser-manifest.js";
 import { describe, expect, it } from "vitest";
 import { buildMcpRoutingSection } from "../mcp-prompt-guidance.js";
 import { buildLoopSystemPrompt } from "../loop-prompt.js";
 import { synaxAgentProfile } from "../synax/synax-agent-profile.js";
 import {
-  ALIBABA_SLS_MCP_ID,
   SERENA_MCP_ID,
   TERMINAL_USE_MCP_ID,
   builtinMcpRoutingHints,
@@ -17,7 +17,7 @@ describe("built-in MCP routing hints", () => {
     const ids = builtinMcpRoutingHints().map((hint) => hint.id);
     expect(ids).toEqual([
       SERENA_MCP_ID,
-      ALIBABA_SLS_MCP_ID,
+      BROWSER_MCP_ID,
       TERMINAL_USE_MCP_ID,
     ]);
     for (const hint of builtinMcpRoutingHints()) {

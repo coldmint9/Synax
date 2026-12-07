@@ -51,14 +51,14 @@ afterEach(async () => { await store.flush(); await businessStore.flush(); fs.rmS
 
 describe("generic subagent configuration", () => {
   it("enforces the child limit even when the parent delegates concurrently", async () => {
-    const results = await Promise.allSettled(Array.from({ length: 6 }, (_, index) =>
+    const results = await Promise.allSettled(Array.from({ length: 4 }, (_, index) =>
       createConfiguredSubagent(input(), { prompt: `Inspect area ${index}`, profile: { access: "read-only" } })));
-    expect(results.filter(result => result.status === "fulfilled")).toHaveLength(5);
+    expect(results.filter(result => result.status === "fulfilled")).toHaveLength(3);
     expect(results.filter(result => result.status === "rejected")).toHaveLength(1);
-    expect(store.getSession(parentId).childSessionIds).toHaveLength(5);
+    expect(store.getSession(parentId).childSessionIds).toHaveLength(3);
   });
   it("frees a delegation slot as soon as its child is settled, even if the row still runs", async () => {
-    const settled = await Promise.all(Array.from({ length: 5 }, (_, index) =>
+    const settled = await Promise.all(Array.from({ length: 3 }, (_, index) =>
       createConfiguredSubagent(input(), { prompt: `Inspect area ${index}`, profile: { access: "read-only" } })));
     
     for (const { child } of settled)

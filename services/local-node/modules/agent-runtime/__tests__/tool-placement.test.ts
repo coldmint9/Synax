@@ -1,3 +1,4 @@
+import { BROWSER_TOOLS, browserToolId } from "../../../../mcp/browser/browser-manifest.js";
 import fs from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -111,7 +112,11 @@ describe("tool placement table", () => {
     
     
     expect([...READ_ONLY_AUTHORITY_TOOL_IDS].sort()).toEqual(
-      [...registered, "memory.read"].sort(),
+      [
+        ...registered,
+        "memory.read",
+        ...BROWSER_TOOLS.filter(({ annotations }) => annotations?.readOnlyHint).map(({ name }) => browserToolId(name)),
+      ].sort(),
     );
   });
 

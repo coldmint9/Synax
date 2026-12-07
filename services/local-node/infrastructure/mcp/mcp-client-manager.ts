@@ -1,3 +1,4 @@
+import { BROWSER_MCP_ID } from "../../../mcp/browser/browser-manifest.js";
 import {
   hasInlineMedia,
   importToolContent,
@@ -487,7 +488,7 @@ export class McpClientManager {
         if (config.id !== CUA_SERVER_ID)
           captureMcpToolManifest(launch, tools, "live");
         if (failureKey) launchFailures.delete(failureKey);
-        if (discoveryOnly() && config.id !== CUA_SERVER_ID) {
+        if (discoveryOnly() && config.id !== CUA_SERVER_ID && config.id !== BROWSER_MCP_ID) {
           await client.close().catch(() => undefined);
           await transport.close().catch(() => undefined);
           const state: ServerState = {

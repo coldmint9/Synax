@@ -30,8 +30,7 @@ const STATUS_BADGE: Record<string, string> = {
   waiting_input: "bg-warning/15 text-warning",
   completed: "bg-success/15 text-success",
   failed: "bg-danger/15 text-danger",
-  interrupted: "bg-warning/15 text-warning",
-  paused: "bg-warning/15 text-warning",
+  interrupted: "bg-foreground/10 text-foreground/70",
   cancelled: "bg-foreground/10 text-foreground/70",
 };
 
@@ -111,6 +110,8 @@ export function SessionRuntimeStatus({
           ? locale === "zh"
             ? "压缩中"
             : "Compacting"
+          : currentStatus === "interrupted"
+            ? locale === "zh" ? "已停止" : "Stopped"
           : currentStatus === "waiting_input"
             ? locale === "zh"
               ? "等待输入"

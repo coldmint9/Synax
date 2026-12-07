@@ -238,3 +238,37 @@ it("writes a confirmed stop into the mirror before releasing liveness", async ()
   
   expect(state.emit).not.toHaveBeenCalled();
 });
+
+it("stops only captured loop identities when a newer run has already started", async () => {
+  const captured = {
+    ...run("r_old", "running"), status: "running" as const,
+    startedAt: "2026-12-07T00:00:00Z", completedAt: null, triggerMessageId: null,
+    currentStep: 0, stopReason: null, model: null,
+  };
+  state.snapshot.mockResolvedValue({
+    session: { id: "s_1", status: "running", activeRunId: "r_new" },
+    run: run("r_new", "running"),
+  });
+  state.history.mockResolvedValue([]);
+  state.stop.mockResolvedValue({ ok: true });
+  trackSessionEngineRun("s_1", "r_new");
+  await expect(stopSessionEngineRuns({ sessionIds: ["s_1"], reason: "stop old run", capturedRuns: [captured] }))
+    .resolves.toEqual(["r_old"]);
+  expect(state.stop).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ loopId: "loop_r_old" }));
+  expect(hasLiveSessionEngineRun("s_1")).toBe(true);
+  expect(state.acceptRunProjection).not.toHaveBeenCalled();
+});
+
+it("keeps newer queued loop identities outside a run-scoped stop", async () => {
+  const captured = (id: string, status: "running" | "queued") => ({
+    ...run(id, status), status, startedAt: "2026-12-07T00:00:00Z", completedAt: null,
+    triggerMessageId: null, currentStep: 0, stopReason: null, model: null,
+  });
+  state.snapshot.mockResolvedValue({ session: { id: "s_1", status: "interrupted" }, run: run("r_old", "interrupted") });
+  state.stop.mockResolvedValue({ ok: true });
+  await expect(stopSessionEngineRuns({ sessionIds: ["s_1"], reason: "stop old run",
+    expected: { sessionId: "s_1", runId: "r_old" },
+    capturedRuns: [captured("r_old", "running"), captured("r_new", "queued")],
+  })).resolves.toEqual(["r_old"]);
+  expect(state.stop).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ loopId: "loop_r_old" }));
+});

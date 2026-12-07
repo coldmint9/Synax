@@ -63,22 +63,12 @@ const engine: EngineSimulation = {
 let releaseGate!: () => void;
 let gate!: Promise<void>;
 
-let stopAckGate: Promise<void> | undefined;
-let confirmStopAck!: () => void;
-const realControlCommand = runtimeFacade.controlCommand.bind(runtimeFacade);
-
 const terminalProducerSequences = new Map<string, number>();
 let server: Server;
 let port: number;
 
 function release(): void {
   releaseGate();
-}
-
-function holdStopAcknowledgement(): void {
-  stopAckGate = new Promise<void>((resolve) => {
-    confirmStopAck = resolve;
-  });
 }
 
 function abortSignal(signal: AbortSignal): Promise<void> {
@@ -267,12 +257,6 @@ beforeEach(async () => {
     await Promise.allSettled(task ? [task] : [...engine.tasks.values()]);
     return { ok: true };
   });
-  
-  
-  vi.spyOn(runtimeFacade, 'controlCommand').mockImplementation(async (input) => {
-    if (input.operation === 'stop_ack' && stopAckGate) await stopAckGate;
-    return realControlCommand(input);
-  });
   vi.spyOn(runCoordinator, 'submitAsync').mockImplementation(async (sessionId, input, requestId, mode = 'turn', options) => {
     engine.submissions.push({ sessionId, input, requestId, mode });
     
@@ -297,7 +281,6 @@ beforeEach(async () => {
     return accepted;
   });
   gate = new Promise<void>(resolve => { releaseGate = resolve; });
-  stopAckGate = undefined;
   engine.submissions = [];
   engine.started = [];
   engine.signal = undefined;
@@ -311,7 +294,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   release();
-  confirmStopAck?.();
   await Promise.allSettled([...engine.tasks.values()]);
   for (const sessionId of liveSessionEngineSessions()) forgetSessionEngineRun(sessionId);
   await runCoordinator.waitForIdle();
@@ -366,7 +348,7 @@ describe('actual HTTP observation lifecycle with a simulated session engine', ()
     const form = await interactionService.requestAuthoritative({ sessionId: id, runId: run.id, stepId: step.id,
       toolCallId: call.id, kind: 'clarification', request: { title: 'Pick a file',
         questions: [{ id: 'file', type: 'text', label: 'Which file?' }] } });
-    await runtimeFacade.stopSessionAuthoritative(id, 'paused', 'App restarted');
+    await runtimeFacade.stopSessionAuthoritative(id, 'interrupted', 'App restarted');
     agentRuntimeStore.reset();
     
     release();
@@ -392,7 +374,7 @@ describe('actual HTTP observation lifecycle with a simulated session engine', ()
     if (action === 'cancel')
       
       expect(JSON.parse((await request('GET', `/sessions/${id}/snapshot`)).body).session)
-        .toMatchObject({ status: 'paused', activeRunId: null, pendingResumeToken: null });
+        .toMatchObject({ status: 'interrupted', activeRunId: null, pendingResumeToken: null });
     if (action !== 'cancel') {
       const input = engine.submissions[0].input;
       expect(input.message).toContain('Which file?');
@@ -503,43 +485,32 @@ describe('actual HTTP observation lifecycle with a simulated session engine', ()
     sessionLiveBus.cleanup(id);
   });
 
-  it('keeps the public session running while shutdown is pending and refuses policy changes', async () => {
+  it('ends an engine run without a Node worker stop fence', async () => {
     const id = await createSession('synax');
     await request('POST', `/sessions/${id}/runs`, { message: 'Run', requestId: 'stopping-policy' });
     await vi.waitFor(() => expect(engine.signal).toBeDefined());
-    holdStopAcknowledgement();
-    const stopping = request('POST', `/sessions/${id}/cancel`);
-    try {
-      await vi.waitFor(async () => {
-        
-        expect(runCoordinator.isStopping(id)).toBe(true);
-        const state = JSON.parse((await request('GET', `/sessions/${id}/snapshot`)).body);
-        expect(state.session.status).toBe('running');
-      });
-      expect((await request('PATCH', `/sessions/${id}/mode`, { mode: 'plan' })).status).toBe(400);
-      expect((await request('PATCH', `/sessions/${id}/permissions`, { permissionTier: 'unrestricted' })).status).toBe(409);
-      expect((await request('POST', `/sessions/${id}/interactions/pending/reply`, { revision: 1, action: 'submit', answers: {} })).status).toBe(409);
-    } finally { confirmStopAck(); release(); await stopping; }
+    const response = await request('POST', `/sessions/${id}/cancel`);
+    expect(response.status, response.body).toBe(200);
+    expect(engine.signal?.aborted).toBe(true);
+    expect(runCoordinator.isStopping(id)).toBe(false);
     const stopped = JSON.parse((await request('GET', `/sessions/${id}/snapshot`)).body);
-    
-    expect(stopped.session.status).toBe('paused');
+    expect(stopped.session.status).toBe('interrupted');
     expect(stopped.run.status).toBe('interrupted');
     expect(stopped.session.activeRunId).toBeNull();
     expect(stopped.session.sessionMetadata.runtimeControl).toBeNull();
   });
 
-  it('resumes a user-stopped session with the no-message continue the play key sends', async () => {
+  it('accepts a new message immediately after a user stop', async () => {
     const id = await createSession('synax');
     await request('POST', `/sessions/${id}/runs`, { message: 'Run', requestId: 'stop-then-resume' });
     await vi.waitFor(() => expect(engine.submissions).toHaveLength(1));
     const stop = await request('POST', `/sessions/${id}/cancel`);
     expect(stop.status, stop.body).toBe(200);
-    expect(JSON.parse(stop.body).status).toBe('paused');
-    await runCoordinator.waitForIdle();
-    
+    expect(JSON.parse(stop.body).status).toBe('interrupted');
     const resume = await request('POST', `/sessions/${id}/runs`, {
-      requestId: 'one-click-resume',
+      requestId: 'new-turn-after-stop',
       mode: 'continue',
+      message: 'Start another turn',
     });
     expect(resume.status, resume.body).toBe(202);
     await vi.waitFor(() => expect(engine.submissions).toHaveLength(2));

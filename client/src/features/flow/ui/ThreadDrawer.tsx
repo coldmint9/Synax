@@ -705,7 +705,6 @@ function ThreadDetail({
   const result = detail?.resultCard;
   const liveResult = useFlowStore((s) => result && s.channels[channelId]?.cards[result.cardId]);
   const resultCard = liveResult?.kind === "result" && liveResult.revision >= (result?.revision ?? 0) ? liveResult : result;
-  const [confirmStop, setConfirmStop] = useState(false);
   const [busy, setBusy] = useState(false);
 
   
@@ -727,13 +726,6 @@ function ThreadDetail({
   }, [loadThread, threadId, resultRunId, revision, pointKey]);
   useSyncExternalStore(subscribeActivity, noSnapshot, noSnapshot);
 
-  
-  const [confirmFor, setConfirmFor] = useState(threadId);
-  if (confirmFor !== threadId) {
-    setConfirmFor(threadId);
-    if (confirmStop) setConfirmStop(false);
-  }
-
   const back = (
     <button type="button" className="flow-back" onClick={() => setDrawer({ threadId: null })}>
       <IconBack />{t("flowAllThreads")}
@@ -745,14 +737,11 @@ function ThreadDetail({
     setBusy(true);
     try {
       await control(threadId, kind);
-      setConfirmStop(false);
     } catch {
     } finally {
       setBusy(false);
     }
   };
-  const canPause = thread.status === "running" || thread.status === "queued";
-  const canResume = thread.status === "paused";
   const canStop = flowThreadActive(thread);
   const percent = thread.status === "completed" ? 100 : live?.percent;
   const mode = flowThreadMode(thread);
@@ -819,22 +808,10 @@ function ThreadDetail({
         </ol>
       </section>
       <div className="flow-d-foot">
-      {confirmStop ? (
-        <div className="flow-d-confirm" role="alertdialog" aria-label={t("flowStop")}>
-          <p>{t("flowStopConsequence")}</p>
-          <div>
-            <Button variant="danger" size="sm" disabled={busy} onClick={() => void run("stop")}>{t("flowStopConfirm")}</Button>
-            <Button variant="ghost" size="sm" onClick={() => setConfirmStop(false)}>{t("flowCancel")}</Button>
-          </div>
-        </div>
-      ) : (
         <div className="flow-d-ctl">
-          {canPause && <Button variant="secondary" size="sm" disabled={busy} onClick={() => void run("pause")}>{t("flowPause")}</Button>}
-          {canResume && <Button variant="secondary" size="sm" disabled={busy} onClick={() => void run("resume")}>{t("flowResume")}</Button>}
-          {canStop && <Button variant="danger-soft" size="sm" disabled={busy} onClick={() => setConfirmStop(true)}>{t("flowStop")}</Button>}
+          {canStop && <Button variant="danger-soft" size="sm" disabled={busy} onClick={() => void run("stop")}>{t("flowStop")}</Button>}
           <Button variant="tertiary" size="sm" onClick={() => replyTo(threadId)}>{t("flowAddRequirement")}</Button>
         </div>
-      )}
       </div>
     </>
   );

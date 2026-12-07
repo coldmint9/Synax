@@ -169,7 +169,7 @@ describe('session control tools', () => {
 
   it('summarizes every control action', async () => {
     const results = [
-      { action: 'stop' as const, sessionId: 's', status: 'paused' as const, activeRunId: null, reason: 'r' },
+      { action: 'stop' as const, sessionId: 's', status: 'interrupted' as const, activeRunId: null, reason: 'r' },
       { action: 'archive' as const, sessionId: 's', archivedSessionIds: ['s', 'child'], archivedAt: NOW },
       { action: 'unarchive' as const, sessionId: 's', restoredSessionIds: ['s'] },
       { action: 'rename' as const, sessionId: 's', title: 'New' },
@@ -185,7 +185,7 @@ describe('session control tools', () => {
       },
     ];
     const expected = [
-      '已停止 s · paused',
+      '已停止 s · interrupted',
       '已归档 2 个会话',
       '已恢复 1 个会话',
       '已重命名为 New',

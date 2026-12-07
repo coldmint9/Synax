@@ -164,7 +164,7 @@ async function renderPage(
 
 async function openConnectedProvider(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: "自定义添加", exact: true }));
-  await user.type(screen.getByRole("textbox", { name: "服务地址" }), "https://llm.internal/v1");
+  await user.type(screen.getByRole("textbox", { name: "服务地址" }), "https://llm.example.test/v1");
   await user.type(screen.getByLabelText("API Key", { exact: true }), "sk-local");
   await user.click(screen.getByRole("combobox", { name: "模型", exact: true }));
   await screen.findByRole("option", { name: "deepseek-chat", exact: true });
@@ -290,7 +290,7 @@ describe("GlobalSettingsPage LLM provider redesign", () => {
     const payload = mocks.updateGlobalConfig.mock.calls[0][0];
     const provider = payload.providers.find((item: ProviderDef) => item.id.startsWith("custom-api:"));
     expect(provider.models).toEqual([expect.objectContaining({ id: "local-model", isDefault: true })]);
-    expect(payload.providerConnections[provider.id]).toMatchObject({ baseUrl: "https://llm.internal/v1", apiKey: "sk-local", extra: { model: "local-model" } });
+    expect(payload.providerConnections[provider.id]).toMatchObject({ baseUrl: "https://llm.example.test/v1", apiKey: "sk-local", extra: { model: "local-model" } });
     expect(payload.providers.some((item: ProviderDef) => item.kind === "acp")).toBe(false);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
@@ -420,7 +420,7 @@ describe("GlobalSettingsPage LLM provider redesign", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     const payload = mocks.updateGlobalConfig.mock.calls[0][0];
     const provider = payload.providers.find((item: ProviderDef) => item.id.startsWith("custom-api:"));
-    expect(payload.providerConnections[provider.id].baseUrl).toBe("https://llm.internal/v1");
+    expect(payload.providerConnections[provider.id].baseUrl).toBe("https://llm.example.test/v1");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
@@ -527,6 +527,222 @@ describe("GlobalSettingsPage LLM provider redesign", () => {
     expect(mocks.updateGlobalConfig).toHaveBeenCalledWith({
       defaultApiProviderId: "custom-api:deepseek",
     });
+  });
+
+  const deepseekProvider: ProviderDef = {
+    id: "custom-api:deepseek",
+    label: "DeepSeek",
+    description: "DeepSeek OpenAI-compatible API",
+    status: "live",
+    kind: "api",
+    caps: { canFollowUp: true, canCancel: true },
+    models: [{ id: "deepseek-chat", label: "deepseek-chat", isDefault: true }],
+  };
+  const deepseekConnection = {
+    providerId: "custom-api:deepseek",
+    baseUrl: "https://api.deepseek.com",
+    apiKeyMasked: "sk-d****5678",
+    extra: { kind: "api" as const, apiFormat: "openai" as const, model: "deepseek-chat" },
+  };
+
+  function renderTwoProviders() {
+    mocks.state.globalConfig = createGlobalConfig({
+      providers: [...acpProviders, deepseekProvider],
+      providerConnections: { "custom-api:deepseek": deepseekConnection },
+    });
+    mocks.state.providers = mocks.state.globalConfig.providers;
+    return renderPage();
+  }
+
+  function providerRow(label: string): HTMLElement {
+    return screen.getByText(label).closest("button")!;
+  }
+
+  it("replaces the CC Switch gateway shortcuts with a connectivity test and drops gateway mode", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+
+    expect(screen.queryByRole("button", { name: "CC Switch Gateway" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "CC Switch · ChatGPT" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "从 CC Switch 导入" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "测试连通性" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "自定义添加", exact: true }));
+    await user.click(within(screen.getByRole("dialog")).getByText("高级设置"));
+    expect(screen.queryByRole("button", { name: /连接方式/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /API 协议/ })).toBeInTheDocument();
+  });
+
+  it("tests every configured provider on one click and shows what each answered", async () => {
+    const user = userEvent.setup();
+    await renderTwoProviders();
+    // A stored key alone never reads as connected.
+    expect(within(providerRow("OpenAI")).getByRole("img", { name: "未测试" })).toBeInTheDocument();
+    expect(within(providerRow("DeepSeek")).getByRole("img", { name: "未测试" })).toBeInTheDocument();
+
+    mocks.validateAiApi.mockImplementation((payload: { providerId?: string }) =>
+      payload.providerId === "openai"
+        ? Promise.resolve({ ok: true, message: "OpenAI Chat Completions API 验证成功" })
+        : Promise.resolve({ ok: false, error: "认证失败 (401)" }),
+    );
+    await user.click(screen.getByRole("button", { name: "测试连通性" }));
+
+    await waitFor(() => expect(mocks.validateAiApi).toHaveBeenCalledTimes(2));
+    // The stored key stays server side: only the saved connection is named.
+    expect(mocks.validateAiApi.mock.calls.map(([payload]) => payload)).toEqual(
+      expect.arrayContaining([
+        { providerId: "openai", format: "openai", baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
+        { providerId: "custom-api:deepseek", format: "openai", baseUrl: "https://api.deepseek.com", model: "deepseek-chat" },
+      ]),
+    );
+    expect(await within(providerRow("OpenAI")).findByRole("img", { name: /^连接正常 · \d+ ms$/ })).toBeInTheDocument();
+    expect(within(providerRow("DeepSeek")).getByRole("img", { name: "认证失败 (401)" })).toBeInTheDocument();
+
+    fireEvent.click(providerRow("DeepSeek"));
+    expect(screen.getByText("连通性")).toBeInTheDocument();
+    expect(screen.getByText("认证失败 (401)")).toHaveClass("text-destructive");
+    expect(screen.getByRole("button", { name: "测试连通性" })).toBeEnabled();
+  });
+
+  it("marks every provider as testing and waits for the slowest before the button returns", async () => {
+    const user = userEvent.setup();
+    await renderTwoProviders();
+    const openai = Promise.withResolvers<{ ok: boolean }>();
+    const deepseek = Promise.withResolvers<{ ok: boolean }>();
+    mocks.validateAiApi.mockImplementation((payload: { providerId?: string }) =>
+      payload.providerId === "openai" ? openai.promise : deepseek.promise,
+    );
+
+    await user.click(screen.getByRole("button", { name: "测试连通性" }));
+    expect(await screen.findAllByRole("status", { name: "测试中" })).toHaveLength(2);
+    const button = screen.getByRole("button", { name: "测试连通性" });
+    expect(button).toBeDisabled();
+
+    openai.resolve({ ok: true });
+    await waitFor(() => expect(screen.getAllByRole("status", { name: "测试中" })).toHaveLength(1));
+    expect(button).toBeDisabled();
+
+    deepseek.resolve({ ok: true });
+    await waitFor(() => expect(screen.queryByRole("status", { name: "测试中" })).not.toBeInTheDocument());
+    expect(button).toBeEnabled();
+  });
+
+  it("reports a failed test request itself as a failed provider", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    mocks.validateAiApi.mockRejectedValue(new Error("Failed to fetch"));
+
+    await user.click(screen.getByRole("button", { name: "测试连通性" }));
+
+    expect(
+      await within(providerRow("OpenAI")).findByRole("img", { name: "Failed to fetch" }),
+    ).toBeInTheDocument();
+  });
+
+  it("returns a provider to untested once its saved connection changes", async () => {
+    const user = userEvent.setup();
+    const view = await renderPage();
+    mocks.validateAiApi.mockResolvedValue({ ok: true, message: "ok" });
+    await user.click(screen.getByRole("button", { name: "测试连通性" }));
+    await within(providerRow("OpenAI")).findByRole("img", { name: /^连接正常/ });
+
+    mocks.state.globalConfig = createGlobalConfig({
+      providerConnections: {
+        openai: {
+          providerId: "openai",
+          baseUrl: "https://new.example.com/v1",
+          apiKeyMasked: "sk-n****9999",
+          extra: { kind: "api", apiFormat: "openai", model: "gpt-4o-mini" },
+        },
+      },
+    });
+    const { default: Page } = await import("./GlobalSettingsPage");
+    view.rerender(
+      <MemoryRouter initialEntries={["/settings?section=llmProviders"]}>
+        <Page />
+      </MemoryRouter>,
+    );
+
+    expect(within(providerRow("OpenAI")).getByRole("img", { name: "未测试" })).toBeInTheDocument();
+    expect(mocks.validateAiApi).toHaveBeenCalledOnce();
+  });
+
+  it("names a provider that has nothing to send instead of an invalid request", async () => {
+    const user = userEvent.setup();
+    mocks.state.globalConfig = createGlobalConfig({
+      providers: [
+        ...acpProviders,
+        {
+          id: "custom-api:empty",
+          label: "Empty",
+          status: "live",
+          kind: "api",
+          caps: { canFollowUp: true, canCancel: true },
+          models: [],
+        },
+      ],
+      providerConnections: {
+        "custom-api:empty": {
+          providerId: "custom-api:empty",
+          baseUrl: "https://empty.example.com",
+          apiKeyMasked: "em****5678",
+          extra: { kind: "api", apiFormat: "openai" },
+        },
+      },
+    });
+    mocks.state.providers = mocks.state.globalConfig.providers;
+    await renderPage();
+
+    await user.click(screen.getByRole("button", { name: "测试连通性" }));
+
+    await within(providerRow("Empty")).findByRole("img", { name: "未配置服务地址或模型" });
+    // OpenAI is configured too, so it is the only provider that gets a request.
+    expect(mocks.validateAiApi.mock.calls.map(([payload]) => payload.providerId)).toEqual(["openai"]);
+  });
+
+  it("stays busy until a request returns even after its provider leaves the list", async () => {
+    const user = userEvent.setup();
+    const view = await renderTwoProviders();
+    const openai = Promise.withResolvers<{ ok: boolean }>();
+    const deepseek = Promise.withResolvers<{ ok: boolean }>();
+    mocks.validateAiApi.mockImplementation((payload: { providerId?: string }) =>
+      payload.providerId === "openai" ? openai.promise : deepseek.promise,
+    );
+    await user.click(screen.getByRole("button", { name: "测试连通性" }));
+
+    mocks.state.globalConfig = createGlobalConfig();
+    const { default: Page } = await import("./GlobalSettingsPage");
+    view.rerender(
+      <MemoryRouter initialEntries={["/settings?section=llmProviders"]}>
+        <Page />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText("DeepSeek")).not.toBeInTheDocument();
+
+    openai.resolve({ ok: true });
+    await waitFor(() => expect(screen.queryByRole("status", { name: "测试中" })).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "测试连通性" })).toBeDisabled();
+
+    deepseek.resolve({ ok: true });
+    await waitFor(() => expect(screen.getByRole("button", { name: "测试连通性" })).toBeEnabled());
+    expect(mocks.validateAiApi).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the connectivity test disabled without a configured provider", async () => {
+    mocks.state.globalConfig = createGlobalConfig({
+      providerConnections: {
+        openai: {
+          providerId: "openai",
+          baseUrl: "https://api.openai.com/v1",
+          extra: { kind: "api", apiFormat: "openai", model: "gpt-4o-mini" },
+        },
+      },
+    });
+    mocks.state.providers = mocks.state.globalConfig.providers;
+    await renderPage();
+
+    expect(screen.getByRole("button", { name: "测试连通性" })).toBeDisabled();
+    expect(mocks.validateAiApi).not.toHaveBeenCalled();
   });
 
   it("keeps experimental features on their own settings entry", async () => {

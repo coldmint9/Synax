@@ -1,6 +1,6 @@
 import type { ToolCallRecord } from "../../adapters/transport/agentRuntime";
 import type { TurnContentBlock } from "./buildInterleavedTurns";
-import { toolCallRecordToView } from "./toolCallUtils";
+import { isRuntimeSkillLoad, toolCallRecordToView } from "./toolCallUtils";
 import { hasDisplayableReasoning } from "./activityText";
 
 export interface StreamingLiveBuffers {
@@ -234,6 +234,7 @@ export function applyToolCall(
   state: StreamingLiveBuffers,
   toolCall: ToolCallRecord,
 ): StreamingLiveBuffers {
+  if (isRuntimeSkillLoad(toolCall)) return state;
   let next = state;
   next = flushThinking(next);
   if (next.pendingText.trim()) next = flushText(next);

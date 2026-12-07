@@ -4,7 +4,7 @@ import { backgroundTaskTitle } from "../background-task-title.js";
 describe("backgroundTaskTitle", () => {
   it("names the service, not the directory change before it", () => {
     expect(
-      backgroundTaskTitle("cd /Users/mint/workspace/app && npm run dev"),
+      backgroundTaskTitle("cd /Users/developer/workspace/app && npm run dev"),
     ).toBe("npm run dev");
   });
 

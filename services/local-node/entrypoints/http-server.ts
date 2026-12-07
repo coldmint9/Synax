@@ -92,7 +92,6 @@ import { startPermissionTimeoutSweeper, stopPermissionTimeoutSweeper } from "../
 import { startAnalyticsBackfill, stopAnalyticsBackfill } from "../modules/agent-runtime/analytics-service.js";
 import { registerAnalyticsRetention } from "../modules/agent-runtime/analytics-retention.js";
 import { startSessionArchiveRetention } from "../modules/agent-runtime/session-archive-retention.js";
-import { closeAllBrowserSessions } from "../modules/agent-runtime/tools/browser/browser-manager.js";
 import {
   getRuntimeCuaConnection,
   setRuntimeCuaConnection,
@@ -529,7 +528,6 @@ async function shutdownRuntime(): Promise<void> {
       "owned processes require recovery",
     );
   }
-  await closeAllBrowserSessions("Runtime host is shutting down.");
   mcpClientManager.closeAll();
   
   await agentRuntimeStore.flush();

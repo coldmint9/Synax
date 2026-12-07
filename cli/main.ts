@@ -32,7 +32,7 @@ import { HELP, parseArgs, type CliOptions, type OutputMode } from "./args.js";
 import { serveAcp } from "./acp/server.js";
 import { ensureRuntime } from "./runtime-host.js";
 
-export const CLI_VERSION = "2.26.0";
+export const CLI_VERSION = "2.27.0";
 export const EXIT = {
   completed: 0,
   failed: 1,

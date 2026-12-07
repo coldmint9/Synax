@@ -397,7 +397,11 @@ impl SessionActor {
                         && estimate["modelRef"].is_string()
                         && estimate["completedAt"].is_string()
                     {
-                        set_session_metadata(&mut projection, "contextCompactionEstimate", estimate.clone());
+                        set_session_metadata(
+                            &mut projection,
+                            "contextCompactionEstimate",
+                            estimate.clone(),
+                        );
                     }
                 }
                 let owns_bar = projection
@@ -906,6 +910,13 @@ impl SessionActor {
                     {
                         return Err(RuntimeError::InvalidCommand(
                             "invalid workspace binding revision".into(),
+                        ));
+                    }
+                }
+                if let Some(expected) = value.get("expectedRunId") {
+                    if projection.run_id() != expected.as_str() {
+                        return Err(RuntimeError::InvalidCommand(
+                            "RUN_CHANGED: stopped run has been replaced".into(),
                         ));
                     }
                 }

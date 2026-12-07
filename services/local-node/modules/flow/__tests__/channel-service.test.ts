@@ -413,7 +413,6 @@ describe("group management", () => {
       queued: [1, 0],
       waiting: [1, 1],
       blocked: [1, 1],
-      paused: [1, 0],
       completed: [0, 0],
       failed: [0, 0],
       stopped: [0, 0],

@@ -37,7 +37,7 @@ const markerLine = (token: string) => `\x1e${token}:B\x1e\n`;
 
 
 function zshEcho(written: string, output: string, token: string, code: number): string {
-  return `e\b${written}\x1b[?2004l\r\n${markerLine(token)}${output}\x1e${token}:${code}\x1e\nmint@host ~ % \x1b[K\x1b[?2004h`;
+  return `e\b${written}\x1b[?2004l\r\n${markerLine(token)}${output}\x1e${token}:${code}\x1e\ndeveloper@host ~ % \x1b[K\x1b[?2004h`;
 }
 
 
@@ -69,12 +69,12 @@ describe("regression: the real zsh captures from the smoke test", () => {
   it("capture A: the redrawn per-character SGR echo and the OSC titles never reach the output", async () => {
     terminal.onWrite = (data, t) => {
       const token = tokenOf(data);
-      setTimeout(() => t.emit(`${omzTypedLine(token)}${markerLine(token)}mint\r\n\x1e${token}:0\x1e\r\n${PROMPT}`), 5);
+      setTimeout(() => t.emit(`${omzTypedLine(token)}${markerLine(token)}developer\r\n\x1e${token}:0\x1e\r\n${PROMPT}`), 5);
     };
     const promise = runCommand(manager, { terminalId: id, sentinel: true }, "whoami");
     await flush();
     const result = await promise;
-    expect(result.output).toBe("mint");
+    expect(result.output).toBe("developer");
     expect(result).toMatchObject({ exitCode: 0, evidence: "sentinel", timedOut: false, interrupted: false });
   });
 
@@ -82,12 +82,12 @@ describe("regression: the real zsh captures from the smoke test", () => {
     terminal.onWrite = (data, t) => {
       const token = tokenOf(data);
       const typed = `whoami; printf '\\036%s:%d\\036\\n' ${token} $?`;
-      setTimeout(() => t.emit(`w\b${typed}\x1b[?2004l\r\r\n${markerLine(token)}mint\r\n\x1e${token}:0\x1e\r\n${PROMPT}`), 5);
+      setTimeout(() => t.emit(`w\b${typed}\x1b[?2004l\r\r\n${markerLine(token)}developer\r\n\x1e${token}:0\x1e\r\n${PROMPT}`), 5);
     };
     const promise = runCommand(manager, { terminalId: id, sentinel: true }, "whoami");
     await flush();
     const result = await promise;
-    expect(result.output).toBe("mint");
+    expect(result.output).toBe("developer");
     expect(result).toMatchObject({ exitCode: 0, evidence: "sentinel", timedOut: false, interrupted: false });
   });
 });

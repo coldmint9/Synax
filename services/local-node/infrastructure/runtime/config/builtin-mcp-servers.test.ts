@@ -1,9 +1,9 @@
+import { BROWSER_MCP_ID } from '../../../../mcp/browser/browser-manifest.js'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
-  ALIBABA_SLS_MCP_ID,
   TERMINAL_USE_MCP_ID,
   SERENA_MCP_ID,
   builtinMcpServers,
@@ -55,14 +55,22 @@ afterEach(() => {
 })
 
 describe('builtinMcpServers', () => {
-  it('ships Serena and Aliyun SLS with pinned launches', () => {
+  it('ships Serena with a pinned launch, Browser, and Terminal Use', () => {
     const servers = builtinMcpServers(resolveIn(base))
 
     expect(servers.map((server) => server.id)).toEqual([
       SERENA_MCP_ID,
-      ALIBABA_SLS_MCP_ID,
+      BROWSER_MCP_ID,
       TERMINAL_USE_MCP_ID,
     ])
+    const browser = servers.find(({ id }) => id === BROWSER_MCP_ID)
+    expect(browser).toMatchObject({
+      name: 'browser',
+      command: process.execPath,
+      enabled: true,
+      env: { ELECTRON_RUN_AS_NODE: '1', SYNAX_MCP_SESSION_ID: '' },
+    })
+    expect(browser?.callTimeoutMs).toBeGreaterThan(120_000)
     expect(servers[0]).toMatchObject({
       name: 'serena',
       command: '/opt/uvx',
@@ -92,17 +100,6 @@ describe('builtinMcpServers', () => {
       '--tool-timeout',
       '235',
     ])
-    expect(servers[1]).toMatchObject({
-      name: 'alibabacloud-sls',
-      command: '/opt/uvx',
-      builtin: true,
-      enabled: true,
-    })
-    expect(servers[1].args).toEqual([
-      'alibabacloud-sls-mcp-proxy==0.3.5',
-      '--profile',
-      'default',
-    ])
   })
 
 
@@ -115,10 +112,6 @@ describe('builtinMcpServers', () => {
       command: '',
       enabled: false,
       unavailableReason: expect.stringContaining('uv'),
-    })
-    expect(servers.find((server) => server.id === ALIBABA_SLS_MCP_ID)).toMatchObject({
-      command: '',
-      enabled: false,
     })
   })
 
@@ -318,17 +311,17 @@ describe('project settings integration', () => {
     writeBundledScript(mcpResources, 'terminal-use')
     const persisted: McpServerConfig[] = [
       { id: 'user-server', name: 'mine', command: 'npx', args: ['mine'] },
-      { id: ALIBABA_SLS_MCP_ID, name: 'alibabacloud-sls', command: '', enabled: false },
+      { id: SERENA_MCP_ID, name: 'serena', command: '', enabled: false },
     ]
     const merged = mergeBuiltinMcpServers(persisted, resolveIn(base))
     expect(merged.map((server) => server.id)).toEqual([
       SERENA_MCP_ID,
-      ALIBABA_SLS_MCP_ID,
+      BROWSER_MCP_ID,
       TERMINAL_USE_MCP_ID,
       'user-server',
     ])
-    expect(merged[1]).toMatchObject({ command: '/opt/uvx', enabled: false })
-    expect(merged[2]).toMatchObject({ command: process.execPath, enabled: true })
+    expect(merged[0]).toMatchObject({ command: '/opt/uvx', enabled: false })
+    expect(merged.find(({ id }) => id === TERMINAL_USE_MCP_ID)).toMatchObject({ command: process.execPath, enabled: true })
     expect(merged.at(-1)).toMatchObject({ command: 'npx', args: ['mine'] })
   })
 
@@ -366,21 +359,29 @@ describe('project settings integration', () => {
     ])
   })
 
-  it('drops persisted built-in duplicates and stubs', () => {
-    const merged = mergeBuiltinMcpServers(
-      [
-        { id: SERENA_MCP_ID, name: 'serena', command: '', enabled: true },
-        { id: 'builtin-removed', name: 'removed', command: '', enabled: true },
-        { id: 'user-server', name: 'mine', command: 'npx' },
-      ],
-      resolveIn(base),
-    )
+  it('ignores removed built-ins on read and drops them on save', () => {
+    const activeState = { id: SERENA_MCP_ID, name: 'serena', command: '', enabled: true }
+    const userServer = {
+      id: 'builtin-user-server',
+      name: 'mine',
+      command: '',
+      transport: 'http',
+      url: 'https://mcp.example.com',
+    } satisfies McpServerConfig
+    const persisted: McpServerConfig[] = [
+      activeState,
+      { id: 'builtin-removed', name: 'removed', command: '', enabled: true },
+      { id: 'builtin-retired', name: 'retired', command: 'old-launcher', builtin: true },
+      userServer,
+    ]
+    const merged = mergeBuiltinMcpServers(persisted, resolveIn(base))
     expect(merged.map((server) => server.id)).toEqual([
       SERENA_MCP_ID,
-      ALIBABA_SLS_MCP_ID,
+      BROWSER_MCP_ID,
       TERMINAL_USE_MCP_ID,
-      'user-server',
+      userServer.id,
     ])
+    expect(persistBuiltinMcpState(persisted)).toEqual([activeState, userServer])
   })
 
   it('stays stable across repeated list -> save -> list cycles', () => {
@@ -396,7 +397,7 @@ describe('project settings integration', () => {
 
     expect(snapshots[0]).toEqual([
       SERENA_MCP_ID,
-      ALIBABA_SLS_MCP_ID,
+      BROWSER_MCP_ID,
       TERMINAL_USE_MCP_ID,
       'user-server',
     ])
@@ -409,7 +410,8 @@ describe('project settings integration', () => {
     ).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: SERENA_MCP_ID, command: '' }),
-        expect.objectContaining({ id: ALIBABA_SLS_MCP_ID, command: '' }),
+        expect.objectContaining({ id: BROWSER_MCP_ID, command: '' }),
+        expect.objectContaining({ id: TERMINAL_USE_MCP_ID, command: '' }),
       ]),
     )
   })
@@ -419,10 +421,9 @@ describe('project settings integration', () => {
   it('never lets persisted built-in launch config shadow the live definition', () => {
     const merged = mergeBuiltinMcpServers(
       [
-        { id: SERENA_MCP_ID, name: 'serena', command: '', args: [], enabled: true },
         {
-          id: ALIBABA_SLS_MCP_ID,
-          name: 'alibabacloud-sls',
+          id: SERENA_MCP_ID,
+          name: 'serena',
           command: '/old/uvx',
           args: ['old-package'],
           env: { STALE: '1' },
@@ -440,15 +441,6 @@ describe('project settings integration', () => {
       callTimeoutMs: 300_000,
     })
     expect(serena?.env).toEqual({ UV_HTTP_TIMEOUT: '120', NO_COLOR: '1' })
-
-    const sls = merged.find((server) => server.id === ALIBABA_SLS_MCP_ID)
-    expect(sls?.command).toBe('/opt/uvx')
-    expect(sls?.args).toEqual([
-      'alibabacloud-sls-mcp-proxy==0.3.5',
-      '--profile',
-      'default',
-    ])
-    expect(sls?.env).toBeUndefined()
   })
 
   it('does not let an id-only stub override the current default', () => {
@@ -465,7 +457,7 @@ describe('project settings integration', () => {
 
 describe('shipped MCP capability previews', () => {
   it('ships unique, bounded summaries for the curated built-ins', () => {
-    for (const id of [SERENA_MCP_ID, TERMINAL_USE_MCP_ID]) {
+    for (const id of [SERENA_MCP_ID, BROWSER_MCP_ID, TERMINAL_USE_MCP_ID]) {
       const manifest = builtinMcpManifest(id)
       expect(manifest, id).toBeDefined()
       expect(manifest!.revision).toBeGreaterThan(0)
@@ -479,7 +471,7 @@ describe('shipped MCP capability previews', () => {
     }
   })
 
-  it('leaves an uninspected built-in unknown instead of inventing tools', () => {
-    expect(builtinMcpManifest(ALIBABA_SLS_MCP_ID)).toBeUndefined()
+  it('leaves an unknown server without a shipped manifest', () => {
+    expect(builtinMcpManifest('builtin-removed')).toBeUndefined()
   })
 })

@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState } from 'react'
 import { AlertDialog, DialogContent, DialogCloseButton, DialogHeader, DialogIcon, DialogTitle, DialogBody, DialogFooter } from "@/shared/ui/ui/Dialog";
 import { Button, CloseButton } from "@/shared/ui/ui/Button";
-import { Download, Globe, KeyRound, Plus } from '@/shared/ui/icons'
+import { LoadingIcon } from "@/shared/ui/ui/LoadingIcon";
+import { Activity, Download, KeyRound, Plus } from '@/shared/ui/icons'
 import { SettingsCard } from './SettingsCard'
 import { SaveIndicator } from './SaveIndicator'
 import { LlmProviderCard } from './LlmProviderCard'
@@ -12,10 +13,6 @@ import {
   type ApiProviderDraft,
   buildApiDrafts,
   createCustomDraft,
-  createCcSwitchGatewayDraft,
-  createCcSwitchChatGptDraft,
-  CC_SWITCH_GATEWAY_ID,
-  CC_SWITCH_CHATGPT_GATEWAY_ID,
   draftToProviderDef,
   draftToConnection,
   isBuiltinApiProviderId,
@@ -25,6 +22,7 @@ import {
   type ModelMeta,
 } from '../lib/providerPresets'
 import { validateProviderDraft } from '../lib/validation'
+import { probeFor, probeSignature, type ProviderProbe } from '../lib/providerProbe'
 import { configApi } from '../../../adapters/transport/config'
 import type { GlobalConfig, ProviderDef } from '../../../shared/contracts/config'
 
@@ -122,6 +120,7 @@ export function LlmProviderSection({ config, providers, onUpdate, onReload }: Ll
   const [pendingRemoveDraft, setPendingRemoveDraft] = useState<ApiProviderDraft | null>(null)
   const [savingId, setSavingId] = useState<string | null>(null)
   const [importOpen, setImportOpen] = useState(false)
+  const [probes, setProbes] = useState<Record<string, ProviderProbe>>({})
   const [saved, setSaved] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -158,6 +157,38 @@ export function LlmProviderSection({ config, providers, onUpdate, onReload }: Ll
   }, [config, markSaved, onUpdate])
 
   const configuredDrafts = drafts.filter(isConfiguredProvider)
+  // Every request of a run stays in flight until it settles, whichever providers it named.
+  const testing = Object.values(probes).some(probe => probe.status === 'checking')
+
+  /** Sends one minimal chat request with the stored key; it reports, never throws. */
+  const probeProvider = async (draft: ApiProviderDraft, signature: string): Promise<ProviderProbe> => {
+    const failed = (error: string): ProviderProbe => ({ status: 'failed', signature, error })
+    if (!draft.baseUrl.trim() || !draft.model.trim()) return failed(t('llmProviderProbeIncomplete'))
+    const started = performance.now()
+    try {
+      const result = await configApi.validateAiApi({
+        providerId: draft.id, format: draft.format, baseUrl: draft.baseUrl, model: draft.model,
+      })
+      return result.ok
+        ? { status: 'ok', signature, latencyMs: Math.round(performance.now() - started) }
+        : failed(result.error || t('llmProviderProbeFailed'))
+    } catch (err) {
+      return failed(err instanceof Error ? err.message : t('llmProviderProbeFailed'))
+    }
+  }
+
+  const handleTestAll = async () => {
+    if (testing) return
+    const targets = configuredDrafts.map(draft => ({ draft, signature: probeSignature(draft) }))
+    setProbes(Object.fromEntries(targets.map(({ draft, signature }) => [
+      draft.id,
+      { status: 'checking', signature } satisfies ProviderProbe,
+    ])))
+    await Promise.all(targets.map(async ({ draft, signature }) => {
+      const probe = await probeProvider(draft, signature)
+      setProbes(current => ({ ...current, [draft.id]: probe }))
+    }))
+  }
 
   const handleSetDefault = async (draft: ApiProviderDraft) => {
     if (!hasStoredApiKey(config, draft.id)) return
@@ -265,10 +296,6 @@ export function LlmProviderSection({ config, providers, onUpdate, onReload }: Ll
     setEditingDraft(createCustomDraft(drafts))
   }
 
-  const handleCcSwitchGateway = () => {
-    setEditingDraft(drafts.find(draft => draft.id === CC_SWITCH_GATEWAY_ID) ?? createCcSwitchGatewayDraft())
-  }
-
   return (
     <SettingsCard
       title="LLM Provider"
@@ -280,14 +307,15 @@ export function LlmProviderSection({ config, providers, onUpdate, onReload }: Ll
             <Download size={12} />
             {t('llmImportOpen')}
           </Button>
-          <Button size="sm" variant="secondary" className="wh-pill-btn wh-pill-btn--soft wh-pill-btn--sm" onClick={handleCcSwitchGateway}>
-            <Globe size={12} />
-            CC Switch Gateway
-          </Button>
-          <Button size="sm" variant="secondary" className="wh-pill-btn wh-pill-btn--soft wh-pill-btn--sm" onClick={() => setEditingDraft(
-            drafts.find(draft => draft.id === CC_SWITCH_CHATGPT_GATEWAY_ID) ?? createCcSwitchChatGptDraft(),
-          )}>
-            CC Switch · ChatGPT
+          <Button
+            size="sm"
+            variant="secondary"
+            className="wh-pill-btn wh-pill-btn--soft wh-pill-btn--sm"
+            disabled={testing || configuredDrafts.length === 0}
+            onClick={() => void handleTestAll()}
+          >
+            {testing ? <LoadingIcon size={12} /> : <Activity size={12} />}
+            {t('llmProviderTestAll')}
           </Button>
           <Button size="sm" variant="secondary" className="wh-pill-btn wh-pill-btn--soft wh-pill-btn--sm" onClick={handleAddCustom}>
             <Plus size={12} />
@@ -307,6 +335,7 @@ export function LlmProviderSection({ config, providers, onUpdate, onReload }: Ll
             isDefault={draft.id === defaultId}
             isSaved={hasStoredApiKey(config, draft.id)}
             saving={savingId === draft.id}
+            probe={probeFor(draft, probes)}
             expanded={detailId === draft.id}
             onToggleExpand={() => setDetailId(detailId === draft.id ? null : draft.id)}
             onEdit={() => setEditingDraft(draft)}

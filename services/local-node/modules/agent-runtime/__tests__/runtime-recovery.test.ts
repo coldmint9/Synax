@@ -184,14 +184,14 @@ describe("recoverRuntime", () => {
     });
   });
 
-  it("still pauses a session whose interrupted run had no open question", async () => {
+  it("marks the session interrupted when the abandoned run had no open question", async () => {
     const session = agentSessionRuntime.create({ ...plannerSessionInput, workDir: process.cwd() });
     const run = await admitActiveFixtureRun(session.id, "Write the file");
 
     await recoverRuntimeSession("new-host", session.id);
 
     const recovered = await runtimeFacade.uiSnapshotAuthoritative(session.id);
-    expect(recovered.session).toMatchObject({ status: "paused", activeRunId: null, pendingResumeToken: null });
+    expect(recovered.session).toMatchObject({ status: "interrupted", activeRunId: null, pendingResumeToken: null });
     expect(recovered.run!.status).toBe("interrupted");
     expect(run.id).toBe(recovered.run!.id);
   });

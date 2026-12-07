@@ -1297,7 +1297,7 @@ describe("message", () => {
 });
 
 describe("onChildSettled", () => {
-  it.each(["waiting_permission", "waiting_input", "paused"] as const)(
+  it.each(["waiting_permission", "waiting_input"] as const)(
     "keeps the graph running while its verification child is %s",
     async (status) => {
       const fake = fakeDeps(seededGraph({
@@ -1319,7 +1319,7 @@ describe("onChildSettled", () => {
     },
   );
 
-  it.each(["waiting_permission", "waiting_input", "paused"] as const)(
+  it.each(["waiting_permission", "waiting_input"] as const)(
     "keeps %s children live and occupying their concurrency slot",
     async (status) => {
       const fake = fakeDeps(seededGraph({
@@ -1354,7 +1354,7 @@ describe("onChildSettled", () => {
     },
   );
 
-  it.each(["waiting_permission", "waiting_input", "paused"] as const)(
+  it.each(["waiting_permission", "waiting_input"] as const)(
     "allows a %s child to complete and unblock its successor",
     async (status) => {
       const fake = fakeDeps(seededGraph({
@@ -1743,7 +1743,7 @@ describe("onChildSettled", () => {
       const fake = fakeDeps(initial);
       const service = createSuperService(fake.deps);
 
-      for (const lateStatus of ["completed", "failed", "cancelled", "waiting_permission", "waiting_input", "paused"]) {
+      for (const lateStatus of ["completed", "failed", "cancelled", "waiting_permission", "waiting_input"]) {
         await service.onChildSettled({
           parentSessionId: SESSION,
           childSessionId: "child-a",
@@ -2135,7 +2135,7 @@ describe("stop", () => {
         nodes: [
           node("a", { status: "running", childSessionId: "child-a" }),
           node("b", { status: "completed", childSessionId: "child-b" }),
-          node("c", { status: "paused", childSessionId: "child-c" }),
+          node("c", { status: "waiting_input", childSessionId: "child-c" }),
           node("d", { status: "waiting_input", childSessionId: "child-d" }),
           node("e", { status: "waiting_permission", childSessionId: "child-e" }),
           node("map", {
@@ -2210,7 +2210,7 @@ describe("clear", () => {
         nodes: [
           node("a", { status: "running", childSessionId: "child-a" }),
           node("b", { status: "completed", childSessionId: "child-b" }),
-          node("c", { status: "paused", childSessionId: "child-c" }),
+          node("c", { status: "waiting_input", childSessionId: "child-c" }),
           node("d", { status: "queued" }),
         ],
       }),

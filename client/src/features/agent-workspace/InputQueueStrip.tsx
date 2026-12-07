@@ -18,6 +18,7 @@ import { ReducedMotionConfig, spring, transition as motionTransition, useTempoTr
 
 interface Props {
   items: QueuedInput[];
+  pendingItems?: QueuedInput[];
   onRemove: (itemId: string) => void | Promise<void>;
   onForce: (itemId: string) => void | Promise<void>;
   onReorder?: (itemId: string, toIndex: number) => Promise<void>;
@@ -147,6 +148,7 @@ function QueueMediaIndicators({ parts }: { parts?: RuntimeContentPart[] }) {
 
 export function InputQueueStrip({
   items,
+  pendingItems = [],
   onRemove,
   onForce,
   onReorder,
@@ -190,12 +192,13 @@ export function InputQueueStrip({
   
   
   
-  const visible = items.filter(
-    (item) => item.messageSource !== "system_injection",
+  const unconfirmed = pendingItems.filter(pending => !items.some(item => item.id === pending.id));
+  const visible = [...items, ...unconfirmed].filter(
+    item => item.messageSource !== "system_injection" && item.id !== forcingId,
   );
   const fullIndexOf = (itemId: string) =>
     items.findIndex((item) => item.id === itemId);
-  const canReorder = Boolean(onReorder) && visible.length > 1;
+  const canReorder = Boolean(onReorder) && !unconfirmed.length && visible.length > 1;
 
   const clearDragState = () => {
     setDraggingId(null);
@@ -261,7 +264,7 @@ export function InputQueueStrip({
       void runAction(() => onReorder(itemId, to));
     };
 
-  if (visible.length === 0) return null;
+  if (!visible.length && !error) return null;
 
   return (
     <div className="input-queue-strip pointer-events-auto mb-1.5 w-full min-w-0">
@@ -281,7 +284,7 @@ export function InputQueueStrip({
           <motion.li
             key={item.id}
             layout="position"
-            aria-busy={forcingId === item.id || undefined}
+            aria-busy={unconfirmed.includes(item) || undefined}
             initial={{ opacity: 0, y: 8 }}
             animate={{
               opacity: draggingId === item.id ? 0.4 : 1,
@@ -302,7 +305,7 @@ export function InputQueueStrip({
                 }`}
               />
             )}
-            {forcingId === item.id && (
+            {unconfirmed.includes(item) && (
               <LoadingIcon size={11} className="shrink-0 text-muted-foreground" aria-hidden />
             )}
             <span className="min-w-0 flex-1 truncate" title={item.message}>
@@ -316,7 +319,7 @@ export function InputQueueStrip({
                 onDragStart={handleItemDragStart(item.id)}
                 onDragEnd={clearDragState}
                 onKeyDown={handleItemKeyDown(item.id, index)}
-                disabled={moving}
+                disabled={moving || unconfirmed.includes(item)}
                 aria-label={
                   locale === "zh"
                     ? `拖动调整顺序,当前第 ${index + 1} 项`
@@ -334,7 +337,7 @@ export function InputQueueStrip({
             )}
             <button
               type="button"
-              disabled={moving}
+              disabled={moving || unconfirmed.includes(item)}
               aria-label={t("inputQueueForce")}
               title={t("inputQueueForce")}
               className="input-queue-strip-btn inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
@@ -345,7 +348,7 @@ export function InputQueueStrip({
             {onEdit && (
               <button
                 type="button"
-                disabled={moving || Boolean(editDisabledReason)}
+                disabled={moving || unconfirmed.includes(item) || Boolean(editDisabledReason)}
                 aria-label={`${locale === "zh" ? "编辑队列消息" : "Edit queued message"} ${index + 1}`}
                 title={
                   editDisabledReason ||
@@ -362,7 +365,7 @@ export function InputQueueStrip({
             <button
               type="button"
               aria-label={t("inputQueueRemove")}
-              disabled={moving}
+              disabled={moving || unconfirmed.includes(item)}
               className="input-queue-strip-btn inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
               onClick={() => void runAction(() => onRemove(item.id))}
             >

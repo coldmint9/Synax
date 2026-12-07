@@ -291,7 +291,7 @@ describe("§7.2 merged delivery", () => {
     await o.start();
     const record = await startThread(o);
     const sessionId = record.view.rootSessionId;
-    runtime.set(sessionId, { status: "paused" });
+    runtime.set(sessionId, { status: "interrupted" });
     const m2 = await post("顺便看下样式");
     await o.applier.apply(decision({ messageIds: [m2], action: "continue", threadId: record.view.id }));
     expect(runtime.submits).toHaveLength(1);
@@ -300,7 +300,7 @@ describe("§7.2 merged delivery", () => {
     const m3 = await post("停，方向错了，改成暗色主题");
     await o.applier.apply(decision({ messageIds: [m3], action: "continue", threadId: record.view.id, stopFirst: true }));
     const stops = runtime.sessions.get(sessionId)!.stops;
-    expect(stops).toEqual([{ mode: "paused", reason: FLOW_USER_STOP_REASON }]);
+    expect(stops).toEqual([{ mode: "interrupted", reason: FLOW_USER_STOP_REASON }]);
     expect(isUserStopReason(stops[0]!.reason)).toBe(true);
     
     expect(runtime.submits).toHaveLength(2);

@@ -370,14 +370,13 @@ export type FlowThreadStatus =
   | "blocked"
   | "failed"
   | "waiting"
-  | "paused"
   | "stopped"
   | "running"
   | "queued"
   | "completed";
 
 export const FLOW_THREAD_STATUSES: readonly FlowThreadStatus[] = [
-  "blocked", "failed", "waiting", "paused", "stopped", "running", "queued", "completed",
+  "blocked", "failed", "waiting", "stopped", "running", "queued", "completed",
 ];
 
 
@@ -387,7 +386,7 @@ export const FLOW_THREAD_STATUSES: readonly FlowThreadStatus[] = [
 
 
 export const FLOW_ACTIVE_THREAD_STATUSES: readonly FlowThreadStatus[] = [
-  "running", "queued", "waiting", "blocked", "paused",
+  "running", "queued", "waiting", "blocked",
 ];
 
 
@@ -1024,7 +1023,7 @@ export interface FlowChannelSummary {
   lastAt?: string;
   unread: number;
   activeThreads: number;
-  
+  /** Threads actually running (not queued or waiting): the only thread state that lights the live dot. */
   runningThreads?: number;
   
   workingMembers?: number;

@@ -1,9 +1,10 @@
 
 
 
-
-
-
+//! replayed without duplicating what the reader saw. A refusal is replayed the
+//! same way, up to [`REFUSAL_RETRIES`] times: a streaming classifier that cuts a
+//! turn short is probabilistic, so the same request usually passes on a later
+//! attempt, and each replay waits this loop's exponential backoff.
 use futures_util::{StreamExt, stream::BoxStream};
 use rig_core::{ProviderResponseError, error::ProviderError};
 use serde_json::{Value, json};
@@ -22,10 +23,11 @@ pub(crate) const WRAPPED_UPSTREAM_RETRIES: usize = 2;
 
 pub(crate) const IN_STREAM_FAILURE_RETRIES: usize = 2;
 
-
-
-
-pub(crate) const REFUSAL_RETRIES: usize = 1;
+/// classifier fired, not that the request was wrong, so the same request is
+/// asked again instead of failing the whole run. Each replay waits the loop's
+/// exponential backoff (2 s, 4 s, 8 s with jitter), which is what gives a
+/// probabilistic classifier a different draw; a fourth verdict is final.
+pub(crate) const REFUSAL_RETRIES: usize = 3;
 
 const MAX_PROVIDER_WAIT: Duration = Duration::from_secs(300);
 
@@ -1016,7 +1018,7 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn retries_a_refusal_once_even_after_the_answer_started() {
+    async fn retries_a_refusal_even_after_the_answer_started() {
         let calls = Arc::new(AtomicUsize::new(0));
         let count = calls.clone();
         let mut stream = with_retry(
@@ -1058,7 +1060,7 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_second_refusal_ends_the_attempt() {
+    async fn refusals_stop_at_the_budget() {
         let calls = Arc::new(AtomicUsize::new(0));
         let count = calls.clone();
         let mut stream = with_retry(
@@ -1084,7 +1086,7 @@ mod tests {
         assert_eq!(last_phase.as_deref(), Some("exhausted"));
         let error = final_error.unwrap();
         assert!(error.is::<RetriesExhausted>());
-        assert!(error.to_string().contains("已重试 1 次"));
+        assert!(error.to_string().contains("已重试 3 次"));
     }
 
     #[tokio::test(start_paused = true)]

@@ -15,7 +15,7 @@ describe("suspended and settled session notices", () => {
     ["waiting_permission", "approval"],
     ["completed", "completed"],
     ["failed", "failed"],
-    ["paused", "paused"],
+    ["paused", undefined],
     ["interrupted", "interrupted"],
     ["cancelled", "cancelled"],
     ["running", undefined],
@@ -33,40 +33,40 @@ describe("suspended and settled session notices", () => {
       }),
     ).toBe("request-1");
     expect(
-      notificationMarker("paused", { pendingResumeToken: null, completedAt: null }),
+      notificationMarker("interrupted", { pendingResumeToken: null, completedAt: null }),
     ).toBeUndefined();
     expect(
       notificationMarker("cancelled", { completedAt: "2026-10-27T00:00:00Z" }),
     ).toBe("2026-10-27T00:00:00Z");
   });
 
-  it("notifies again when a paused session is resumed and parked a second time", () => {
+  it("notifies again when a stopped session starts and stops a second run", () => {
     const tracker = new SessionNotificationTracker();
     const first = tracker.observe("s", {
-      status: "paused",
+      status: "interrupted",
       completedAt: "2026-10-27T00:00:00Z",
     });
-    expect(first?.status).toBe("paused");
+    expect(first?.status).toBe("interrupted");
     expect(
-      tracker.observe("s", { status: "paused", completedAt: "2026-10-27T00:00:00Z" }),
+      tracker.observe("s", { status: "interrupted", completedAt: "2026-10-27T00:00:00Z" }),
     ).toBe(first);
     tracker.observe("s", { status: "running" });
     expect(
-      tracker.observe("s", { status: "paused", completedAt: "2026-10-27T01:00:00Z" }),
+      tracker.observe("s", { status: "interrupted", completedAt: "2026-10-27T01:00:00Z" }),
     ).not.toBe(first);
   });
 });
 
 describe("quiet transitions", () => {
-  it("stays quiet for a pause the reader asked for", () => {
+  it("stays quiet for a stop the reader asked for", () => {
     expect(
       quietSessionNotification(
         { sessionMetadata: { manualStop: { at: "2026-10-27T00:00:00Z" } } },
-        "paused",
+        "interrupted",
       ),
     ).toBe(true);
-    
-    expect(quietSessionNotification({ sessionMetadata: null }, "paused")).toBe(
+    // An unexpected runtime interruption is still news.
+    expect(quietSessionNotification({ sessionMetadata: null }, "interrupted")).toBe(
       false,
     );
     expect(quietSessionNotification({}, "completed")).toBe(false);
@@ -79,7 +79,6 @@ describe("session notification transitions and copy", () => {
     "input",
     "approval",
     "failed",
-    "paused",
     "interrupted",
     "cancelled",
   ] as const)("brands %s fallback notifications in both locales without changing routing", (kind) => {

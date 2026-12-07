@@ -331,7 +331,7 @@ describe('session.control', () => {
       [session({ id: 'actor' }), target],
       {
         stop: vi.fn(async (row: AgentSession) => {
-          byId.set(row.id, { ...row, status: 'paused', activeRunId: null });
+          byId.set(row.id, { ...row, status: 'interrupted', activeRunId: null });
         }),
       },
     );
@@ -340,7 +340,7 @@ describe('session.control', () => {
       'actor',
     );
     expect(deps.stop).toHaveBeenCalledWith(target, 'the user asked');
-    expect(result).toMatchObject({ action: 'stop', status: 'paused', activeRunId: null });
+    expect(result).toMatchObject({ action: 'stop', status: 'interrupted', activeRunId: null });
   });
 
   it('leaves an idle conversation alone', async () => {

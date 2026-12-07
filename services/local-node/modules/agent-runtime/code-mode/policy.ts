@@ -1,3 +1,4 @@
+import { isBrowserMcpTool } from "../../../../mcp/browser/browser-manifest.js";
 import type { CodeModeSettings } from "../../../infrastructure/runtime/config/project-settings-types.js";
 import { getProjectSettings } from "../../../infrastructure/runtime/config/project-settings-store.js";
 import { CUA_SERVER_ID } from "../../../infrastructure/mcp/runtime-cua-config.js";
@@ -48,6 +49,7 @@ function approvedMcpComposition(
     tool.mutability === "read" &&
     tool.codeModeReadOnly === true &&
     !tool.id.startsWith(`mcp.${CUA_SERVER_ID}.`) &&
+    !isBrowserMcpTool(tool.id) &&
     (config?.mcpTools ?? []).includes(tool.id)
   );
 }

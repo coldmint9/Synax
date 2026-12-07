@@ -19,6 +19,10 @@ use rig_core::{
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 
+/// What a turn the provider's classifier ended reports. The same wording the
+/// retry loop shows after its last replay, so one verdict reads as one thing.
+const CONTENT_FILTER: &str = "Provider response was stopped by a content filter";
+
 
 pub(crate) fn provider_events(input: ProviderRequest) -> BoxStream<'static, Result<Value, Error>> {
     let span = tracing::error_span!("provider", provider_request_id = %uuid::Uuid::new_v4(),
@@ -448,12 +452,19 @@ fn provider_events_once(input: ProviderRequest) -> BoxStream<'static, Result<Val
             "inputTokens":usage.input_tokens,"outputTokens":usage.output_tokens,
             "cachedInputTokens":usage.cached_input_tokens,"cacheWriteTokens":usage.cache_creation_input_tokens,"reasoningTokens":usage.reasoning_tokens,
             "raw":raw_usage}});
+        let finish_reason = response.finish_reason();
+        // A classifier verdict ended the turn instead of answering it. Raised
+        // here, inside the attempt, so the retry loop owns the replay: a finish
+        // marker would read as a completed turn, and an assistant message
+        // yielded first would make the replay unrepeatable.
+        if finish_reason == Some(FinishReason::ContentFilter) {
+            Err(ModelRefusal::new(CONTENT_FILTER))?;
+        }
         let message = response.message().unwrap_or_else(|| Message::Assistant(AssistantMessage::new(vec![])));
         let content: Vec<Value> = response.choice.iter().map(display_block).collect();
         yield json!({"type":"assistant-message","message":{"role":"assistant","content":content,"rigMessage":message,
             "producer":super::messages::producer(&input)}});
         
-        let finish_reason = response.finish_reason();
         let finish_label = match &finish_reason {
             None => "none",
             Some(FinishReason::Stop) => "stop",
@@ -562,9 +573,9 @@ fn cut_evidence(arguments: &str, limited: bool, finish_missing: bool) -> Option<
 
 
 
-
-
-
+/// the retry loop replay the request: the classifier fires per attempt, and the
+/// same request usually passes on a later one. Every other verdict stays the
+/// provider's own text.
 fn turn_failure(reason: String, finish: Option<FinishReason>) -> Error {
     if finish == Some(FinishReason::ContentFilter) {
         Box::new(ModelRefusal::new(reason))

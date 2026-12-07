@@ -19,11 +19,11 @@ export function patchAgentSession(
   const next: AgentSession =
     legacyStatus === "blocked"
       ? { ...merged, status: "completed" }
-      : merged;
+      : legacyStatus === "paused"
+        ? { ...merged, status: "interrupted", activeRunId: null, pendingResumeToken: null }
+        : merged;
   if (next.profileId !== "synax" && next.profileId !== "goal") return next;
   if (next.status === "stopping") return { ...next, status: "running" };
-  
-  if (next.status === "paused") return next;
   
   if (next.status === "cancelled") {
     return { ...next, status: "completed" };
@@ -127,7 +127,8 @@ export function canEnqueueSessionInput(
 export function isSessionResumable(session: AgentSession | undefined): boolean {
   return Boolean(
     session &&
-      ["interrupted", "paused", "failed"].includes(session.status),
+      !session.sessionMetadata?.manualStop &&
+      ["interrupted", "failed"].includes(session.status),
   );
 }
 

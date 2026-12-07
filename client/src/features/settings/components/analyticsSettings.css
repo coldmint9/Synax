@@ -455,8 +455,7 @@ button.analytics-table__row:hover {
 }
 
 .analytics-status[data-status="waiting_permission"],
-.analytics-status[data-status="waiting_input"],
-.analytics-status[data-status="paused"] {
+.analytics-status[data-status="waiting_input"] {
   color: var(--warning);
 }
 

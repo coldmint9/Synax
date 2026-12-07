@@ -56,7 +56,7 @@ describe("WSL gateway", () => {
     const env = wslLauncherEnvironment({
       ...process.env,
       PATH: "C:\\custom",
-      HOME: "C:\\Users\\Mint",
+      HOME: "C:\\Users\\Developer",
       GIT_TERMINAL_PROMPT: "0",
     });
     expect(env.WSLENV?.split(":")).toEqual(

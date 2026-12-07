@@ -11,6 +11,7 @@ import { projectPendingSubmission, usePendingSubmissionStore } from "./pendingSu
 import { compactSessionTail, isSessionHistoryReading } from "./sessionTailWindow";
 import { markPermissionSettled, submitPermissionReply } from "./permissionReply";
 import { isRuntimeResourceGone } from "../../../shared/lib/runtimeResourceRegistry";
+import { SessionRunStopFence, stoppedSessionPatch } from "./sessionRunStop";
 
 export interface ConversationState {
   sessionId: string;
@@ -59,6 +60,7 @@ export class ConversationController {
   private interactionsVersion = 0;
   private olderRead?: Promise<void>;
   private terminalRunIds = new Set<string>();
+  private readonly stoppedRuns = new SessionRunStopFence();
   private pendingProjection?: {
     pending: ReturnType<typeof usePendingSubmissionStore.getState>["items"][string] | undefined;
     messages: SessionDetailCacheEntry["messages"];
@@ -87,7 +89,68 @@ export class ConversationController {
     if (this.state.session?.activeRunId && this.state.session.activeRunId !== run.id) return;
     
     this.receive({ type: "runtime_state", sessionId: this.sessionId, run: existing ?? run,
-      patch: existing ? {} : { status: "running", activeRunId: run.id, blockedReason: null, pendingResumeToken: null }, reset: false, refresh: false });
+      patch: existing ? {} : { status: "running", activeRunId: run.id, blockedReason: null,
+        pendingResumeToken: null, completedAt: null, sessionMetadata: { manualStop: null } }, reset: false, refresh: false });
+  };
+
+  beginRunSubmission = (): (() => void) => {
+    const previous = this.state;
+    const session = previous.session;
+    if (!session || isConversationActive(session.status)) return () => {};
+    this.receive({ type: "runtime_state", sessionId: this.sessionId,
+      patch: { status: "running", activeRunId: null, completedAt: null, blockedReason: null,
+        pendingResumeToken: null, sessionMetadata: { manualStop: null } }, reset: false, refresh: false });
+    const optimistic = this.state.session;
+    return () => {
+      if (this.state.session !== optimistic) return;
+      this.receive({ type: "runtime_state", sessionId: this.sessionId,
+        patch: session, reset: false, refresh: false });
+      this.state = previous; this.publish();
+    };
+  };
+
+  stopRun = (): (() => void) => {
+    const previous = this.state;
+    const session = previous.session;
+    if (!session || !isConversationActive(session.status)) return () => {};
+    const at = new Date().toISOString();
+    const run = previous.history.runs.find(item => item.id === session.activeRunId);
+    this.receive({ type: "runtime_state", sessionId: this.sessionId,
+      patch: stoppedSessionPatch(session, at), reset: true, refresh: false,
+      ...(run ? { run: { ...run, status: "interrupted", completedAt: at, stopReason: "Stopped by user." } } : {}),
+    });
+    this.stoppedRuns.stop(session, previous.history.steps, at, previous.streamingStepId);
+    ++this.interactionsVersion;
+    this.state = { ...this.state, history: this.stoppedRuns.settleHistory(this.state.history),
+      interactions: this.state.interactions.map(item => item.status === "pending" && item.runId === session.activeRunId
+        ? { ...item, status: "cancelled", resolvedAt: at } : item) };
+    const stopped = this.state.session;
+    this.publish();
+    return () => {
+      if (this.state.session !== stopped) return;
+      this.stoppedRuns.release(session.activeRunId);
+      if (session.activeRunId) this.terminalRunIds.delete(session.activeRunId);
+      this.receive({ type: "runtime_state", sessionId: this.sessionId,
+        patch: session, reset: false, refresh: false, ...(run ? { run } : {}) });
+      this.state = { ...previous, session: this.state.session };
+      this.publish();
+    };
+  };
+
+  fenceStoppedRun = (runId: string): void => {
+    const session = this.state.session;
+    if (!session) return;
+    this.terminalRunIds.add(runId);
+    this.stoppedRuns.stop({ ...session, activeRunId: runId }, this.state.history.steps,
+      session.completedAt ?? new Date().toISOString());
+  };
+
+  releaseStoppedRun = (runId: string | undefined): void => {
+    if (!runId) return;
+    const activeRunId = this.state.session?.activeRunId;
+    if (activeRunId && activeRunId !== runId) return;
+    this.stoppedRuns.release(runId);
+    this.terminalRunIds.delete(runId);
   };
 
   retain = (): (() => void) => {
@@ -142,6 +205,7 @@ export class ConversationController {
 
   private receive = (event: SessionLiveEvent) => {
     if ("sessionId" in event && event.sessionId !== this.sessionId) return;
+    if (this.stoppedRuns.rejectsEvent(event)) return;
     const delta = event.type === "message_delta" || event.type === "thought_delta";
     
     if (this.readEvents && !delta && event.type !== "retry_status") this.readEvents.push(event);
@@ -197,7 +261,9 @@ export class ConversationController {
       ]);
       const previous = this.state.history;
       const latest: SessionDetailCacheEntry = { ...history, sessionStats: previous.sessionStats, sessionTodos: previous.sessionTodos, sessionInvocationUsage: previous.sessionInvocationUsage, cachedAt: Date.now() };
-      let next: ConversationState = { ...this.state, session, history: mergeRefreshedHistory(previous.cachedAt ? previous : undefined, latest), loading: false, error: null };
+      let next: ConversationState = { ...this.state,
+        session: this.stoppedRuns.rejectsSession(session) ? this.state.session : session,
+        history: mergeRefreshedHistory(previous.cachedAt ? previous : undefined, latest), loading: false, error: null };
       
       const visibleIds = new Set(this.state.streamingCompletedSteps.map(item => item.stepId));
       if (this.state.streamingStepId) visibleIds.add(this.state.streamingStepId);
@@ -205,6 +271,7 @@ export class ConversationController {
       const missingSteps = previous.steps.filter(item => visibleIds.has(item.id) && !stepIds.has(item.id));
       if (missingSteps.length) next = { ...next, history: { ...next.history, steps: [...next.history.steps, ...missingSteps] } };
       for (const event of this.readEvents ?? []) next = mergeConversationEventRecords(next, event);
+      next = { ...next, history: this.stoppedRuns.settleHistory(next.history) };
       this.readEvents = null;
       this.state = retireConversationSnapshots(next);
       this.publish();
@@ -237,7 +304,7 @@ export class ConversationController {
     this.state = { ...this.state, interactionLoading: true }; this.publish();
     this.interactionsRead = agentRuntimeApi.listInteractions(this.sessionId).then(({ interactions }) => {
       if (version !== this.interactionsVersion) return;
-      this.state = { ...this.state, interactions: interactions.filter(item => item.sessionId === this.sessionId), interactionError: null };
+      this.state = { ...this.state, interactions: interactions.filter(item => item.sessionId === this.sessionId && !this.stoppedRuns.isStoppedRun(item.runId)), interactionError: null };
     }).catch(error => {
       if (version === this.interactionsVersion) this.state = { ...this.state, interactionError: isRuntimeResourceGone(this.sessionId) ? null : errorMessage(error) };
     }).finally(() => {

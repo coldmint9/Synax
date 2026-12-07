@@ -83,7 +83,7 @@ describe("independent subagent lifecycle", () => {
   });
 
   it("keeps execution authority while the parent is paused", () => {
-    agentRuntimeStore.createSession(session("primary", { status: "paused", activeRunId: null,
+    agentRuntimeStore.createSession(session("primary", { status: "interrupted", activeRunId: null,
       sessionMetadata: { manualStop: { at: "now", reason: "Stopped by user." } } }));
     agentRuntimeStore.createSession(session("free", { parentSessionId: "primary", sessionMetadata: independent }));
     agentRuntimeStore.createSession(session("owned", { parentSessionId: "primary" }));
@@ -93,7 +93,7 @@ describe("independent subagent lifecycle", () => {
   });
 
   it("loses authority once the subagent itself is stopped", () => {
-    agentRuntimeStore.createSession(session("primary", { status: "paused", activeRunId: null }));
+    agentRuntimeStore.createSession(session("primary", { status: "interrupted", activeRunId: null }));
     agentRuntimeStore.createSession(session("free", { parentSessionId: "primary",
       sessionMetadata: { ...independent, manualStop: { at: "now", reason: "Stopped by user." } } }));
 

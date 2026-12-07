@@ -11,8 +11,6 @@ describe("sessionStatusTone", () => {
     ["failed", "danger"],
     ["waiting_permission", "warning"],
     ["waiting_input", "warning"],
-    ["interrupted", "warning"],
-    ["paused", "warning"],
     ["running", "running"],
     ["stopping", "running"],
     ["queued", "running"],
@@ -38,13 +36,10 @@ describe("sessionStatusDot", () => {
     expect(sessionStatusDot({ status: "queued", unread: true })).toBe("running");
   });
 
-  it("keeps a paused session's reminder until it is resumed", () => {
-    expect(sessionStatusDot({ status: "paused", unread: false })).toBe(
-      "warning",
-    );
-    expect(sessionStatusDot({ status: "interrupted", unread: false })).toBe(
-      "warning",
-    );
+  it("clears the reminder when a run is stopped", () => {
+    expect(sessionStatusDot({ status: "interrupted", unread: false })).toBeNull();
+    expect(sessionStatusDot({ status: "interrupted", unread: true })).toBeNull();
+    expect(sessionStatusDot({ status: "paused", unread: false })).toBeNull();
   });
 
   it("hides a finished result once it is read", () => {

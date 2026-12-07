@@ -119,7 +119,6 @@ const SETTLED_STATUSES = new Set<AgentSession["status"]>([
   "failed",
   "interrupted",
   "cancelled",
-  "paused",
   "waiting_permission",
   "waiting_input",
 ]);
@@ -417,8 +416,7 @@ export function SessionHistoryProvider({
       const stopIfRunning = async () => {
         const store = useAgentSessionStore.getState();
         const current = store.sessions.find((entry) => entry.id === sessionId);
-        
-        
+        // A conversation-only stop leaves independent subagents running.
         if (
           !stopAgentsFirst.current &&
           !ACTIVE_STATUSES.has(current?.status ?? session?.status ?? "completed") &&

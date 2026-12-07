@@ -160,7 +160,7 @@ export function createSessionControlTool(
     mutability: "task",
     resumeBehavior: "auto",
     description:
-      "Manage another root conversation: stop its live turn (it rests on paused and continues with a new message), archive it with its side chats, unarchive it with its batch, rename it, pin or unpin it, or create a new root conversation from a prompt that runs immediately. Only other root conversations, never this one and never supervised children. Stop or archive a conversation the user is watching only when the request covers it.",
+      "Manage another root conversation: stop its live turn (it ends the current run and accepts a new message), archive it with its side chats, unarchive it with its batch, rename it, pin or unpin it, or create a new root conversation from a prompt that runs immediately. Only other root conversations, never this one and never supervised children. Stop or archive a conversation the user is watching only when the request covers it.",
     progressiveDetails:
       "sessionId is required for every action except create; reason applies to stop and archive; title to rename and optionally create; projectId, prompt and model to create only, where prompt is required and becomes the first turn. The tool never answers another conversation's permission requests or forms on the user's behalf.",
     inputSchema: sessionControlArgsSchema,

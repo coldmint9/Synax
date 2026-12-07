@@ -48,14 +48,15 @@ export function SubagentControls({
     );
   const execute = async (action: "stop" | "destroy") => {
     if (pending) return;
-    setPending(action);
+    if (action === "stop") {
+      setStopped(true);
+      onStopped?.();
+    } else setPending(action);
     setError(null);
     try {
       const store = useAgentSessionStore.getState();
       if (action === "stop") {
         await store.cancelSessionRun(sessionId);
-        setStopped(true);
-        onStopped?.();
       } else {
         await store.deleteSession(sessionId, () => navigate("/settings?section=archive"));
         setDestroyed(true);
@@ -66,6 +67,7 @@ export function SubagentControls({
         void store.fetchChildSessions(parentSessionId);
       }
     } catch (err) {
+      if (action === "stop") setStopped(false);
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setPending(null);

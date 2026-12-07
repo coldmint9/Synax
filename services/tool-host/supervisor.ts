@@ -23,7 +23,6 @@ import { setTimeout as delay } from "node:timers/promises";
 import { logger } from "../local-node/infrastructure/runtime/logger.js";
 import { TOOL_HOST_SOCKET_ENV, TOOL_HOST_TOKEN_ENV } from "./protocol.js";
 import {
-  TOOL_HOST_ASSETS_DIR_ENV,
   TOOL_HOST_MCP_SERVERS_ENV,
   TOOL_HOST_PARENT_WATCH_ENV,
   TOOL_HOST_READY_PREFIX,
@@ -397,7 +396,6 @@ export interface StartToolHostOptions extends ToolHostSupervisorOptions {
   
   mcpServers?: unknown[];
   
-  assetsDir?: string;
 }
 
 
@@ -424,9 +422,6 @@ export async function startToolHost(
       ...options.env,
       ...(options.mcpServers && options.mcpServers.length > 0
         ? { [TOOL_HOST_MCP_SERVERS_ENV]: JSON.stringify(options.mcpServers) }
-        : {}),
-      ...(options.assetsDir
-        ? { [TOOL_HOST_ASSETS_DIR_ENV]: options.assetsDir }
         : {}),
     },
   });

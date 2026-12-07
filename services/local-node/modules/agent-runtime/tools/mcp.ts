@@ -697,7 +697,7 @@ export const mcpInvokeTool: RegisteredTool = {
   progressiveDetails:
     "The runtime looks up the target schema, validates args, and executes the tool under its own permission contract, so a target that needs approval still opens its own ask. This session's tools[] does not list individual MCP schemas. An unmounted MCP server needs mcp.enable first; a runtime tool that agent.discover lists but this session never loaded cannot be dispatched from here. Code Mode should call this gateway rather than tools.call on an MCP id.",
   inputSchema: z.object({
-    toolId: z.string().min(1).max(256).describe("Runtime id, for example mcp.serena.find_symbol or browser.navigate."),
+    toolId: z.string().min(1).max(256).describe("Runtime id, for example mcp.serena.find_symbol or mcp.builtin-synax-browser.navigate."),
     args: z.unknown().optional().describe("Arguments for the target tool."),
   }).strict(),
   getPattern: (args) => (args as { toolId?: string } | null)?.toolId ?? "mcp.invoke",

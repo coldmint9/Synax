@@ -186,10 +186,9 @@ function SessionStatus({ status }: { status: ProjectAnalyticsSession["status"] }
         waiting_permission: "待确认",
         waiting_input: "待输入",
         stopping: "停止中",
-        paused: "已暂停",
         completed: "已完成",
         failed: "失败",
-        interrupted: "已中断",
+        interrupted: "已停止",
         cancelled: "已取消",
       }
     : {
@@ -199,10 +198,9 @@ function SessionStatus({ status }: { status: ProjectAnalyticsSession["status"] }
         waiting_permission: "Approval",
         waiting_input: "Input",
         stopping: "Stopping",
-        paused: "Paused",
         completed: "Completed",
         failed: "Failed",
-        interrupted: "Interrupted",
+        interrupted: "Stopped",
         cancelled: "Cancelled",
       };
   return (

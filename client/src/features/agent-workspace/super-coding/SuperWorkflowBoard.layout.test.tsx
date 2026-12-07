@@ -95,7 +95,7 @@ function processItem(): SessionBackgroundProcess {
     projectId: "p1",
     kind: "service",
     ports: [],
-    cwd: "/Users/mint/workspace/synax-harness",
+    cwd: "/Users/developer/workspace/synax-harness",
   };
 }
 

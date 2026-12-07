@@ -79,7 +79,7 @@ describe("terminal card", () => {
       <TerminalUseCard
         model={model()}
         lines={[
-          "\x1b]2;mint@host:~/repo\x07\x1b[32m➜  repo\x1b[0m \x1b[K",
+          "\x1b]2;developer@host:~/repo\x07\x1b[32m➜  repo\x1b[0m \x1b[K",
           "python3 -q\x1b[?2004l\r",
           "\x1b[1m采集第 1/5 项\x1b[0m  ",
         ]}

@@ -9,6 +9,8 @@ import {
   resetWorkspaceSessionCache,
   useAgentSessionStore,
 } from "../agentSessionStore";
+import { materializeLiveBlocks } from "../../streamingLiveBlocks";
+import { usePendingSubmissionStore } from "../pendingSubmissionStore";
 
 vi.mock("../../../../adapters/transport/agentRuntime", () => ({
   agentRuntimeApi: {
@@ -46,7 +48,7 @@ vi.mock("../../../../adapters/transport/agentRuntime", () => ({
         sessionMetadata: body.sessionMetadata ?? null,
       },
     })),
-    
+    // Optimistic stop/continue asks the transport before its reply lands.
     cancelSession: vi.fn(async () => null),
     submitRun: vi.fn(async () => ({ run: { id: "run-1" }, reused: false })),
   },
@@ -215,6 +217,20 @@ describe("useAgentSessionStore input queue", () => {
     );
   });
 
+  it("shows the queued draft before the reply, then retires it without reviving a consumed item", async () => {
+    let finish!: (result: { items: QueuedInput[]; projectionRevision: number }) => void;
+    vi.mocked(agentRuntimeApi.enqueueInput).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const store = useAgentSessionStore.getState();
+    const sending = store.enqueueSessionInput("busy", { message: "queued input" });
+    const preview = useAgentSessionStore.getState().pendingQueueItems.busy[0];
+    expect(preview.message).toBe("queued input");
+    store.setInputQueue("busy", [], 3);
+    finish({ items: [preview], projectionRevision: 2 });
+    expect(await sending).toBe("queued");
+    expect(useAgentSessionStore.getState().pendingQueueItems.busy).toBeUndefined();
+    expect(useAgentSessionStore.getState().inputQueues.busy).toEqual([]);
+  });
+
   it("reconciles the queue after enqueueing instead of applying the enqueue response snapshot", async () => {
     vi.mocked(agentRuntimeApi.enqueueInput).mockResolvedValue({
       items: [item],
@@ -375,7 +391,7 @@ describe("optimistic pause and resume", () => {
     clearScheduledSessionRefresh();
   });
 
-  it("paints paused before the stop request is answered", async () => {
+  it("ends the run before the stop request is answered", async () => {
     const stop = deferred<null>();
     vi.mocked(agentRuntimeApi.cancelSession).mockReturnValue(stop.promise as never);
     useAgentSessionStore.setState({ sessions: [sessionRow()] });
@@ -383,7 +399,7 @@ describe("optimistic pause and resume", () => {
     const pending = useAgentSessionStore.getState().cancelSessionRun("s1");
 
     expect(useAgentSessionStore.getState().sessions[0]).toMatchObject({
-      status: "paused",
+      status: "interrupted",
       activeRunId: null,
     });
     
@@ -391,7 +407,7 @@ describe("optimistic pause and resume", () => {
 
     stop.resolve(null);
     await pending;
-    expect(useAgentSessionStore.getState().sessions[0].status).toBe("paused");
+    expect(useAgentSessionStore.getState().sessions[0].status).toBe("interrupted");
   });
 
   it("hands the row back to the running execution when the stop is refused", async () => {
@@ -411,11 +427,132 @@ describe("optimistic pause and resume", () => {
     });
   });
 
+  it("does not roll back a new run when an older stop request fails", async () => {
+    const stop = deferred<null>();
+    vi.mocked(agentRuntimeApi.cancelSession).mockReturnValue(stop.promise as never);
+    useAgentSessionStore.setState({ sessions: [sessionRow()] });
+    const stopping = useAgentSessionStore.getState().cancelSessionRun("s1");
+    useAgentSessionStore.getState().patchSession("s1", {
+      status: "running", activeRunId: "run-2", updatedAt: "2026-12-07T00:00:00Z",
+    });
+    stop.reject(new Error("Late stop error"));
+    await expect(stopping).rejects.toThrow("Late stop error");
+    expect(useAgentSessionStore.getState().sessions[0]).toMatchObject({
+      status: "running", activeRunId: "run-2",
+    });
+  });
+
+  it("captures an unknown run admission and orders the next network send after stop acknowledgement", async () => {
+    const first = deferred<{ run: { id: string; sessionId: string; status: string }; reused: boolean }>();
+    const second = deferred<{ run: { id: string; sessionId: string; status: string }; reused: boolean }>();
+    vi.mocked(agentRuntimeApi.submitRun).mockReturnValueOnce(first.promise as never).mockReturnValueOnce(second.promise as never);
+    const stopAck = deferred<null>();
+    vi.mocked(agentRuntimeApi.cancelSession).mockReturnValue(stopAck.promise as never);
+    useAgentSessionStore.setState({ sessions: [sessionRow({ status: "completed", activeRunId: null })] });
+    const oldSend = useAgentSessionStore.getState().sendSessionMessage("s1", { message: "Old request" });
+    const stopping = useAgentSessionStore.getState().cancelSessionRun("s1");
+    expect(useAgentSessionStore.getState().sessions[0]).toMatchObject({ status: "interrupted", activeRunId: null });
+    expect(usePendingSubmissionStore.getState().items.s1).toBeUndefined();
+    expect(agentRuntimeApi.cancelSession).not.toHaveBeenCalled();
+    const oldRequestId = vi.mocked(agentRuntimeApi.submitRun).mock.calls[0][2];
+    const oldRun = { id: "old-run", sessionId: "s1", status: "running",
+      metadata: { runtime: { requestId: oldRequestId } } } as never;
+    useAgentSessionStore.getState().applyLiveEvent({ type: "runtime_state", sessionId: "s1", run: oldRun,
+      patch: { status: "running", activeRunId: "old-run" }, reset: false, refresh: false });
+    expect(useAgentSessionStore.getState().sessions[0]).toMatchObject({ status: "interrupted", activeRunId: null });
+    const newSend = useAgentSessionStore.getState().sendSessionMessage("s1", { message: "New request" });
+    expect(useAgentSessionStore.getState().sessions[0]).toMatchObject({ status: "running", activeRunId: null });
+    expect(usePendingSubmissionStore.getState().items.s1?.message.content).toBe("New request");
+    expect(agentRuntimeApi.submitRun).toHaveBeenCalledTimes(1);
+    first.resolve({ run: { id: "old-run", sessionId: "s1", status: "running" }, reused: false });
+    await oldSend;
+    expect(agentRuntimeApi.submitRun).toHaveBeenCalledTimes(1);
+    stopAck.resolve(null); await stopping;
+    second.resolve({ run: { id: "new-run", sessionId: "s1", status: "running" }, reused: false });
+    await newSend;
+    expect(agentRuntimeApi.cancelSession).toHaveBeenCalledExactlyOnceWith("s1", "old-run");
+    expect(useAgentSessionStore.getState().sessions[0]).toMatchObject({ status: "running", activeRunId: "new-run" });
+    expect(usePendingSubmissionStore.getState().items.s1?.message.content).toBe("New request");
+  });
+
+  it("does not issue an unscoped stop when no run or pending admission is known", async () => {
+    useAgentSessionStore.setState({ sessions: [sessionRow({ activeRunId: null })] });
+    await useAgentSessionStore.getState().cancelSessionRun("s1");
+    expect(agentRuntimeApi.cancelSession).not.toHaveBeenCalled();
+    expect(useAgentSessionStore.getState().sessions[0].status).toBe("interrupted");
+  });
+
+  it("accepts authoritative old-run recovery when Stop and the pending next send both fail", async () => {
+    const accepted = deferred<{ run: never; reused: boolean }>();
+    const stopAck = deferred<null>();
+    vi.mocked(agentRuntimeApi.submitRun).mockReturnValueOnce(accepted.promise)
+      .mockRejectedValueOnce(new Error("Run still active"));
+    vi.mocked(agentRuntimeApi.cancelSession).mockReturnValue(stopAck.promise as never);
+    useAgentSessionStore.setState({ sessions: [sessionRow({ status: "completed", activeRunId: null })] });
+    const oldSend = useAgentSessionStore.getState().sendSessionMessage("s1", { message: "Original request" });
+    const stopping = useAgentSessionStore.getState().cancelSessionRun("s1");
+    const nextSend = useAgentSessionStore.getState().sendSessionMessage("s1", { message: "New request" });
+    const requestId = vi.mocked(agentRuntimeApi.submitRun).mock.calls[0][2];
+    const run = { id: "original-run", sessionId: "s1", status: "running", metadata: { runtime: { requestId } } } as never;
+    accepted.resolve({ run, reused: false }); await oldSend;
+    const stopFailure = expect(stopping).rejects.toThrow("Cannot stop");
+    const sendFailure = expect(nextSend).rejects.toThrow("Run still active");
+    stopAck.reject(new Error("Cannot stop"));
+    await stopFailure; await sendFailure;
+    useAgentSessionStore.getState().applyLiveEvent({ type: "runtime_state", sessionId: "s1", run,
+      patch: { status: "running", activeRunId: "original-run" }, reset: false, refresh: false });
+    expect(useAgentSessionStore.getState().sessions[0]).toMatchObject({ status: "running", activeRunId: "original-run" });
+  });
+
+  it("settles visible tools, approvals and streaming before the host replies", async () => {
+    const stop = deferred<null>();
+    vi.mocked(agentRuntimeApi.cancelSession).mockReturnValue(stop.promise as never);
+    useAgentSessionStore.setState({ sessions: [sessionRow()], selectedSessionId: "s1",
+      runs: [{ id: "run-1", sessionId: "s1", status: "running" } as never],
+      steps: [{ id: "step-1", runId: "run-1", sessionId: "s1", status: "running" } as never],
+      toolCalls: [{ id: "tool-1", runId: "run-1", sessionId: "s1", status: "running" } as never],
+      permissions: [{ id: "approval-1", runId: "run-1", sessionId: "s1", resolvedAt: null } as never],
+      streamingStepId: "step-1",
+    });
+    const stopping = useAgentSessionStore.getState().cancelSessionRun("s1");
+    const state = useAgentSessionStore.getState();
+    expect(state.runs[0].status).toBe("interrupted");
+    expect(state.steps[0].status).toBe("cancelled");
+    expect(state.toolCalls[0].status).toBe("cancelled");
+    expect(state.permissions[0]).toMatchObject({ userReply: "reject", resolvedAt: expect.any(String) });
+    expect(state.streamingStepId).toBeNull();
+    stop.resolve(null); await stopping;
+  });
+
+  it("ignores old run snapshots and steps after stop without disturbing a new run", async () => {
+    const stop = deferred<null>();
+    vi.mocked(agentRuntimeApi.cancelSession).mockReturnValue(stop.promise as never);
+    useAgentSessionStore.setState({ sessions: [sessionRow()], selectedSessionId: "s1" });
+    const stopping = useAgentSessionStore.getState().cancelSessionRun("s1");
+    useAgentSessionStore.getState().patchSession("s1", { status: "running", activeRunId: "run-2" });
+    useAgentSessionStore.getState().applyLiveEvent({ type: "step_started", stepId: "new-step", stepIndex: 0,
+      step: { id: "new-step", sessionId: "s1", runId: "run-2", status: "running" } as never,
+    }, "s1");
+    useAgentSessionStore.getState().applyLiveEvent({ type: "message_delta", stepId: "new-step", delta: "new answer" }, "s1");
+    useAgentSessionStore.getState().applyLiveEvent({ type: "runtime_snapshot", sessionId: "s1",
+      session: sessionRow(), run: { id: "run-1", sessionId: "s1", status: "running" } as never,
+      cursor: 0, completedStepIds: [], liveChunks: [],
+    }, "s1");
+    useAgentSessionStore.getState().applyLiveEvent({ type: "step_started", stepId: "old-step", stepIndex: 1,
+      step: { id: "old-step", sessionId: "s1", runId: "run-1", status: "running" } as never,
+    }, "s1");
+    useAgentSessionStore.getState().applyLiveEvent({ type: "message_delta", stepId: "old-step", delta: "late old answer" }, "s1");
+    expect(useAgentSessionStore.getState().sessions[0]).toMatchObject({ status: "running", activeRunId: "run-2" });
+    expect(useAgentSessionStore.getState().streamingStepId).toBe("new-step");
+    expect(materializeLiveBlocks(useAgentSessionStore.getState().streamingLive)).toEqual([{ type: "text", content: "new answer" }]);
+    stop.resolve(null); await stopping;
+  });
+
   it("paints running before the continuation is admitted", async () => {
     const accepted = deferred<{ run: { id: string }; reused: boolean }>();
     vi.mocked(agentRuntimeApi.submitRun).mockReturnValue(accepted.promise as never);
     useAgentSessionStore.setState({
-      sessions: [sessionRow({ status: "paused", activeRunId: null })],
+      sessions: [sessionRow({ status: "interrupted", activeRunId: null })],
     });
 
     const pending = useAgentSessionStore.getState().resumeSession("s1");
@@ -426,12 +563,12 @@ describe("optimistic pause and resume", () => {
     await pending;
   });
 
-  it("keeps the play key when the continuation is refused", async () => {
+  it("restores the stopped session when continuation is refused", async () => {
     vi.mocked(agentRuntimeApi.submitRun).mockRejectedValue(
       new Error("Execution shutdown is pending."),
     );
     useAgentSessionStore.setState({
-      sessions: [sessionRow({ status: "paused", activeRunId: null })],
+      sessions: [sessionRow({ status: "interrupted", activeRunId: null })],
     });
 
     await expect(
@@ -439,19 +576,19 @@ describe("optimistic pause and resume", () => {
     ).rejects.toThrow("shutdown is pending");
 
     expect(useAgentSessionStore.getState().sessions[0]).toMatchObject({
-      status: "paused",
+      status: "interrupted",
       activeRunId: null,
       updatedAt: "2026-01-01T00:00:00Z",
     });
   });
 
-  it("waits for a settling pause before asking the host to continue", async () => {
+  it("paints a new turn immediately and sequences its network admission after logical stop", async () => {
     const stop = deferred<null>();
     vi.mocked(agentRuntimeApi.cancelSession).mockReturnValue(stop.promise as never);
     useAgentSessionStore.setState({ sessions: [sessionRow()] });
 
     const pausing = useAgentSessionStore.getState().cancelSessionRun("s1");
-    
+    // Paint immediately; only network admission waits for the logical stop acknowledgement.
     const resumed = useAgentSessionStore.getState().resumeSession("s1");
 
     await Promise.resolve();

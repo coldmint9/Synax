@@ -141,6 +141,8 @@ interface Props {
   onOverlayOpenChange?: (open: boolean) => void;
   
   queueWhileGenerating?: boolean;
+  steerWhileGenerating?: boolean;
+  editWhileSubmitting?: boolean;
   
   defaultExpanded?: boolean;
 }
@@ -189,6 +191,8 @@ export function AgentComposer({
   submitting = false,
   onOverlayOpenChange,
   queueWhileGenerating = false,
+  steerWhileGenerating = false,
+  editWhileSubmitting = false,
   defaultExpanded = false,
 }: Props) {
   const { t, locale } = useLocale();
@@ -196,6 +200,7 @@ export function AgentComposer({
   
   const keepChatEditorFocusable =
     mediaMode === "chat" && !queueWhileGenerating && (submitting || isGenerating);
+  const editorReadOnly = keepChatEditorFocusable && !editWhileSubmitting;
   const mediaDraftKey = JSON.stringify([projectId, sessionId ?? 'draft', providerId, modelId, capability]);
   const readMediaParameters = useCallback((): Record<string, string | number | boolean> => {
     try {
@@ -521,7 +526,7 @@ export function AgentComposer({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      if (keepChatEditorFocusable) {
+      if (editorReadOnly) {
         if (e.key === "Enter") e.preventDefault();
         return;
       }
@@ -547,7 +552,7 @@ export function AgentComposer({
       else void submitMedia();
     },
     [
-      keepChatEditorFocusable,
+      editorReadOnly,
       selectedMediaModel,
       submittingMedia,
       mediaJob,
@@ -670,32 +675,27 @@ export function AgentComposer({
     : mediaMode === 'video'
       ? <VideoGenerationInput {...mediaInputProps} operation={mediaOperation as 'text-to-video' | 'image-to-video' | undefined} />
       : null;
+  const busySendLabel = steerWhileGenerating
+    ? (locale === "zh" ? "引导下一步" : "Guide the next step")
+    : t("inputQueueSend");
   const actionButton = (
     <Button
       size="md"
       iconOnly
       variant="ghost"
       type="button"
-      aria-label={t(
-        stopMode
-          ? "agentStop"
-          : queueMode
-            ? "inputQueueSend"
-            : resumeMode
-              ? "sessionResume"
-              : "agentSend",
-      )}
-      title={queueMode ? t("inputQueueSend") : undefined}
-      aria-busy={submitting || submittingMedia}
+      aria-label={queueMode ? busySendLabel : t(stopMode ? "agentStop" : resumeMode ? "sessionResume" : "agentSend")}
+      title={queueMode ? busySendLabel : undefined}
+      aria-busy={!stopMode && (submitting || submittingMedia)}
       data-queue-ready={queueMode && !sendDisabled ? "true" : undefined}
       className={`agent-dock-composer-chip agent-dock-composer-action ${stopMode ? "agent-dock-composer-stop" : "agent-dock-composer-send"} ms-auto inline-flex size-8 shrink-0 items-center justify-center !rounded-full transition-colors disabled:cursor-not-allowed`}
-      disabled={submitting || submittingMedia || (stopMode ? !onStop : resumeMode ? disabled : sendDisabled)}
+      disabled={stopMode ? !onStop : submitting || submittingMedia || (resumeMode ? disabled : sendDisabled)}
       onClick={stopMode ? onStop : resumeMode ? onResume : mediaMode === "chat" ? submitFromComposer : () => { void submitMedia(); }}
     >
-      {submitting || submittingMedia ? (
-        <LoadingIcon size={15} />
-      ) : stopMode ? (
+      {stopMode ? (
         <Square size={12} fill="currentColor" />
+      ) : submitting || submittingMedia ? (
+        <LoadingIcon size={15} />
       ) : resumeMode ? (
         <Play size={13} fill="currentColor" />
       ) : (
@@ -837,7 +837,7 @@ export function AgentComposer({
       ref={attachEditor}
       value={content}
       onChange={(e) => {
-        if (keepChatEditorFocusable) return;
+        if (editorReadOnly) return;
         if (
           compositionScopeRef.current &&
           compositionScopeRef.current !== composerScope
@@ -865,7 +865,7 @@ export function AgentComposer({
       placeholder={expandedLayout && welcomePlaceholderDelay !== undefined ? undefined : inputPlaceholder}
       aria-label={t("agentPlaceholder")}
       disabled={disabled && !queueWhileGenerating && !keepChatEditorFocusable}
-      readOnly={keepChatEditorFocusable}
+      readOnly={editorReadOnly}
       rows={isSessionComposer ? 2 : defaultExpanded && !isMultiline ? 4 : 1}
       className={expandedLayout
         ? `px-0.5 leading-relaxed ${editorSize}`

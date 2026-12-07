@@ -68,7 +68,7 @@ agentRuntimeRoutes.use('*', async (c, next) => {
       
       const metadataOnly =
         (c.req.method === 'PATCH' && /\/(title|pin|mode|permissions)$/.test(c.req.path)) ||
-        (c.req.method === 'POST' && c.req.path.endsWith('/fork'));
+        (c.req.method === 'POST' && (c.req.path.endsWith('/fork') || c.req.path.endsWith('/input-queue')));
       const loadsWorkingSet =
         c.req.method !== 'GET' &&
         !metadataOnly &&
@@ -76,7 +76,7 @@ agentRuntimeRoutes.use('*', async (c, next) => {
       if (!loadsWorkingSet) await agentRuntimeStore.hydrateSessionSummary(id);
       if (loadsWorkingSet) {
         
-        if (c.req.method === 'POST' && c.req.path.endsWith('/runs'))
+        if (c.req.method === 'POST' && (c.req.path.endsWith('/runs') || /\/input-queue\/[^/]+\/force$/.test(c.req.path)))
           await agentRuntimeStore.hydrateExecutionSession(id);
         else await agentRuntimeStore.hydrateSession(id);
       }
@@ -113,8 +113,10 @@ for (const route of ["/sessions/:sessionId", "/sessions/:sessionId/*"]) {
           return runtimeError(c, new AgentNotFoundError(id));
         try {
           const historyRead = (c.req.method === 'GET' || c.req.method === 'POST' && c.req.path.endsWith('/checkpoints')) && /\/(summary|history-window|history-timeline|checkpoints)$|\/messages\/[^/]+\/content$/.test(c.req.path);
+          // Queue commands need the archive/delete fence, not a transcript snapshot.
+          const queueCommand = /\/input-queue(?:\/|$)/.test(c.req.path);
           const projected = projectSessionState(
-            (historyRead ? await runtimeSessionControl.sessionSummaryAuthoritative(id) :
+            (historyRead || queueCommand ? await runtimeSessionControl.sessionSummaryAuthoritative(id) :
               (await runtimeSessionControl.uiSnapshotAuthoritative(id)).session) as never,
           );
           if (

@@ -34,15 +34,17 @@ export const inputQueueRuntime = {
   async list(sessionId: string): Promise<QueuedInput[]> { return (await this.snapshot(sessionId)).items; },
   async getForceInjectId(sessionId: string): Promise<string | null> { const state = await this.snapshot(sessionId); return state.delivery?.item.id ?? state.forceInjectItemId; },
   async enqueue(sessionId: string, input: EnqueueInputRequest): Promise<QueuedInput[]> {
+    return (await this.enqueueState(sessionId, input)).items;
+  },
+  async enqueueState(sessionId: string, input: EnqueueInputRequest, itemId = makeRuntimeId('inq')): Promise<InputQueueState> {
 
-    await runtimeSessionControl.ensureUiProjection(sessionId);
     input = normalizeInput(input);
     if (!hasInput(input)) throw new AgentValidationError('Input is empty.');
     await bindAssets(sessionId, inputParts(input), agentRuntimeStore.getSession(sessionId).projectId);
     if (input.references?.some(ref => ref.kind === 'subagent')) await businessStore.refresh(['subagent-templates']);
-    const item = queuedInputSchema.parse({ id: makeRuntimeId('inq'), enqueuedAt: nowIso(), message: input.message.trim(), contentParts: input.contentParts,
+    const item = queuedInputSchema.parse({ id: itemId, enqueuedAt: nowIso(), message: input.message.trim(), contentParts: input.contentParts,
       messageSource: input.messageSource, model: input.model ?? null, reasoningEffort: input.reasoningEffort, references: input.references, referenceContext: prepareTurnReferences(sessionId, input.references) });
-    return (await mutate(sessionId, 'enqueue', item)).items;
+    return mutate(sessionId, 'enqueue', item);
   },
   async remove(sessionId: string, itemId: string): Promise<QueuedInput[]> {
     return (await mutate(sessionId, 'remove', { id: itemId })).items;

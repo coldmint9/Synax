@@ -9,6 +9,7 @@ import {
 } from "../../../../shared/lib/runtimeResourceRegistry";
 import { materializeLiveBlocks } from "../../streamingLiveBlocks";
 import { usePendingSubmissionStore } from "../pendingSubmissionStore";
+import { conversationActions } from "../conversationActions";
 
 const transport = vi.hoisted(() => ({ handlers: new Map<string, (event: SessionLiveEvent) => void>(), opens: vi.fn(), closes: vi.fn(), snapshot: null as SessionLiveEvent | null }));
 vi.mock("../../../../adapters/transport/sessionLiveClient", () => ({
@@ -42,6 +43,47 @@ beforeEach(() => {
 afterEach(async () => { for (const release of releases.splice(0)) release(); await vi.runOnlyPendingTimersAsync(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 describe("independent conversation controller", () => {
+  it("ignores run_started for a stopped pending request before its HTTP acknowledgement", async () => {
+    const c = open(); await settle();
+    const emit = transport.handlers.get("child")!;
+    emit({ type: "runtime_state", sessionId: "child", patch: { status: "completed", activeRunId: null }, reset: true, refresh: false });
+    const accepted = deferred<{ run: never; reused: boolean }>();
+    vi.spyOn(agentRuntimeApi, "submitRun").mockReturnValue(accepted.promise);
+    vi.spyOn(agentRuntimeApi, "cancelSession").mockResolvedValue(null as never);
+    const actions = conversationActions(c);
+    const sending = actions.submitOrEnqueueSessionInput("child", { message: "Stop before ack" });
+    const stopping = actions.cancelSessionRun("child");
+    const requestId = vi.mocked(agentRuntimeApi.submitRun).mock.calls[0][2];
+    const run = { id: "pending-old-run", sessionId: "child", status: "running", metadata: { runtime: { requestId } } } as never;
+    emit({ type: "runtime_state", sessionId: "child", run,
+      patch: { status: "running", activeRunId: "pending-old-run" }, reset: false, refresh: false });
+    expect(c.getSnapshot().session).toMatchObject({ status: "interrupted", activeRunId: null });
+    accepted.resolve({ run, reused: false });
+    await sending; await stopping;
+    expect(agentRuntimeApi.cancelSession).toHaveBeenCalledExactlyOnceWith("child", "pending-old-run");
+  });
+
+  it("keeps stopped steps closed when old live records and history arrive after a new run", async () => {
+    const c = open(); await settle();
+    const emit = transport.handlers.get("child")!;
+    emit(snapshot("child", "partial answer")); await settle();
+    c.stopRun();
+    expect(c.getSnapshot()).toMatchObject({ session: { status: "interrupted", activeRunId: null }, streamingStepId: null });
+    expect(c.getSnapshot().history.steps[0].status).toBe("cancelled");
+    c.acceptRun({ id: "new-run", sessionId: "child", status: "running" } as never);
+    emit(snapshot("child", "old answer"));
+    emit({ type: "step_started", stepId: "step-child", stepIndex: 0, step: step() });
+    emit({ type: "message_delta", stepId: "step-child", delta: "late" });
+    emit({ type: "runtime_state", sessionId: "child", run: { id: "run-child", sessionId: "child", status: "interrupted" } as never,
+      patch: { status: "interrupted", activeRunId: null }, reset: true, refresh: false });
+    expect(c.getSnapshot().session).toMatchObject({ status: "running", activeRunId: "new-run" });
+    expect(c.getSnapshot().streamingStepId).toBeNull();
+    vi.mocked(agentRuntimeApi.historyWindow).mockResolvedValue({ ...emptyHistory(), steps: [step()] });
+    await c.refresh();
+    expect(c.getSnapshot().session).toMatchObject({ status: "running", activeRunId: "new-run" });
+    expect(c.getSnapshot().history.steps[0].status).toBe("cancelled");
+  });
+
   it("keeps a synchronous snapshot and more than 256 pre-load deltas", async () => {
     const history = deferred<HistoryWindowResponse>();
     vi.mocked(agentRuntimeApi.historyWindow).mockReturnValueOnce(history.promise);

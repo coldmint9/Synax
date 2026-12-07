@@ -35,6 +35,14 @@ const toolCall = (id: string): ToolCallRecord => ({
 });
 
 describe("streamingLiveBlocks", () => {
+  it("ignores runtime auto-loaded skills but keeps model-initiated skill.load", () => {
+    const auto = { ...toolCall("tc-auto"), toolId: "skill_load", modelToolCallId: "turn_skill_abc123" };
+    const own = { ...toolCall("tc-own"), toolId: "skill.load", modelToolCallId: "toolu_own" };
+    let state = applyToolCall(EMPTY_STREAMING_BUFFERS, auto);
+    expect(state.pendingToolCalls).toHaveLength(0);
+    state = applyToolCall(state, own);
+    expect(state.pendingToolCalls.map((call) => call.id)).toEqual(["tc-own"]);
+  });
   it("updates tool progress in place without duplicating the tool row", () => {
     let state = applyToolCall(EMPTY_STREAMING_BUFFERS, toolCall("progress"));
     for (let files = 1; files <= 100; files++) state = applyToolCall(state, {

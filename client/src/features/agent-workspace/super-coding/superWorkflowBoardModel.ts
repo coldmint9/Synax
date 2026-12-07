@@ -63,8 +63,7 @@ export function runHasLiveNodes(run: SuperGraph): boolean {
     (node) =>
       node.status === "running" ||
       node.status === "waiting_input" ||
-      node.status === "waiting_permission" ||
-      node.status === "paused",
+      node.status === "waiting_permission",
   );
 }
 
@@ -106,8 +105,7 @@ export function stageCounts(
       (node) =>
         node.status === "running" ||
         node.status === "waiting_input" ||
-        node.status === "waiting_permission" ||
-        node.status === "paused",
+        node.status === "waiting_permission",
     ).length,
     total: visible.length,
   };
@@ -146,8 +144,7 @@ const STATUS_COLUMNS: Array<{
     match: (status) =>
       status === "running" ||
       status === "waiting_input" ||
-      status === "waiting_permission" ||
-      status === "paused",
+      status === "waiting_permission",
   },
   { id: "done", zh: "已完成", en: "Done", match: (status) => status === "completed" },
   { id: "failed", zh: "失败", en: "Failed", match: (status) => status === "failed" },

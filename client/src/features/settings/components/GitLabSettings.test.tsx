@@ -16,8 +16,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(configApi.validateGitLab).mockImplementation(async ({ host }) => ({
     host,
-    username: "mint",
-    name: "Mint",
+    username: "developer",
+    name: "Developer",
   }));
 });
 function Settings({ initial = { accounts: [] } }: { initial?: GitLabConfig }) {

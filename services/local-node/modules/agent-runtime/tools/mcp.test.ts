@@ -147,7 +147,7 @@ beforeEach(() => {
       name: 'Off',
       command: 'run-off',
       enabled: false,
-      unavailableReason: 'Set the code knowledge token in Settings, or CODE_KB_TOKEN.',
+      unavailableReason: 'Install the required launcher.',
     },
   ];
   mocks.enabled.mockReturnValue([mocks.catalog[0]]);
@@ -224,7 +224,7 @@ describe('MCP on-demand tools', () => {
         enabled: false,
         mounted: false,
         ready: false,
-        error: 'Set the code knowledge token in Settings, or CODE_KB_TOKEN.',
+        error: 'Install the required launcher.',
       }),
     ]);
     

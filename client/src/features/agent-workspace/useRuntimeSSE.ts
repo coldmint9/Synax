@@ -12,8 +12,7 @@ function isTerminalSessionStatus(status: AgentSession["status"] | undefined): bo
   return status === "completed" ||
     status === "failed" ||
     status === "cancelled" ||
-    status === "interrupted" ||
-    status === "paused";
+    status === "interrupted";
 }
 
 export function isTitleOnlyPatch(

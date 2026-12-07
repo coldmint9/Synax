@@ -1,3 +1,4 @@
+import { BROWSER_TOOLS, browserToolId, isBrowserMcpTool } from "../../../mcp/browser/browser-manifest.js";
 import fs from "node:fs";
 import path from "node:path";
 import type { PermissionRequestInput } from "./permission-policy.js";
@@ -202,20 +203,13 @@ export function reviewOperation(
     );
   if (input.internalGate === "delete")
     return request("Deleting files requires explicit approval.", "delete", true);
-  const browserInteraction =
-    toolId.startsWith("browser.") &&
-    ![
-      "browser.snapshot",
-      "browser.screenshot",
-      "browser.console",
-      "browser.network",
-      "browser.close",
-    ].includes(toolId);
+  const browserTool = isBrowserMcpTool(toolId)
+    ? BROWSER_TOOLS.find(({ name }) => browserToolId(name) === toolId)
+    : undefined;
   const network =
     input.internalGate === "network" ||
     toolId === "webSearch" ||
-    browserInteraction ||
-    input.category === "mcp";
+    (input.category === "mcp" && browserTool?.annotations?.readOnlyHint !== true);
   if (network)
     return request(
       "Network access requires approval for this operation.",

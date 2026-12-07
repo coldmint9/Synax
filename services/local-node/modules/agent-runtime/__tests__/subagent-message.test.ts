@@ -37,7 +37,7 @@ it("persists a non-error terminal receipt without sending, queueing or restartin
   const result = await toolRegistry.execute(parent.id, "subagent.lifecycle", { ...args, message: "Finish now" });
   expect(result.record).toMatchObject({ status: "blocked", error: null, outputRef: {
     code: "SUBAGENT_BUSY", reason: "subagent_running", status: "not_executed", childSessionId: child.id,
-    accepted: false, queued: false, nextActions: ["wait", "pause"],
+    accepted: false, queued: false, nextActions: ["wait", "terminate"],
   } });
   expect(result.record.endedAt).not.toBeNull();
   expect(result.toolResult?.result).toEqual(result.record.outputRef);

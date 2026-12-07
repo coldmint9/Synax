@@ -88,9 +88,6 @@ describe("built-in MCP guidance", () => {
       buildMcpGuidanceSection(["rg", "mcp.other-server.search"]),
     ).not.toContain("## Semantic code intelligence");
     expect(
-      buildMcpGuidanceSection([serenaTool("find_symbol")]),
-    ).not.toContain("## Company code knowledge base");
-    expect(
       buildMcpGuidanceSection(["mcp.builtin-serena-pro.search"]),
     ).not.toContain("## Semantic code intelligence");
   });
@@ -189,8 +186,8 @@ describe("global MCP directory", () => {
 
   it("reports the background install state of a built-in server", () => {
     const withStates = [
-      { id: "builtin-serena", name: "serena", readiness: "ready" as const },
-      { id: "builtin-alibabacloud-sls", name: "alibabacloud-sls", readiness: "preparing" as const },
+      { id: "builtin-synax-terminal-use", name: "terminal-use", readiness: "ready" as const },
+      { id: "builtin-serena", name: "serena", readiness: "preparing" as const },
       {
         id: "builtin-broken",
         name: "broken",
@@ -201,8 +198,8 @@ describe("global MCP directory", () => {
 
     const section = buildMcpDirectorySection(withStates, []);
 
-    expect(section).toContain("`builtin-serena` — serena — ready");
-    expect(section).toContain("`builtin-alibabacloud-sls` — alibabacloud-sls — preparing");
+    expect(section).toContain("`builtin-synax-terminal-use` — terminal-use — ready");
+    expect(section).toContain("`builtin-serena` — serena — preparing");
     expect(section).toContain("`builtin-broken` — broken — unavailable: uv (uvx) is not installed");
   });
 

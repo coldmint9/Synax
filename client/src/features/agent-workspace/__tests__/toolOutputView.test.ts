@@ -199,7 +199,7 @@ describe("content recognised by shape", () => {
   it("cards a read tool from another server by the text it returned", () => {
     const card = toolOutputCard(
       call({
-        toolId: "mcp.code-knowledge.read_project_file",
+        toolId: "mcp.fixture.read_file",
         category: "read",
         outputRef: { result: { path: "src/a.ts", content: "export const a = 1;" } },
       }),

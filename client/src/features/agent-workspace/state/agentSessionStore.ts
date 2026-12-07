@@ -50,7 +50,8 @@ import {
   timelineContainsEntry,
 } from "./timelineHistoryIndex";
 import { usePendingSubmissionStore } from "./pendingSubmissionStore";
-import { conversationTurnMode, submitConversationMessage } from "./submitConversationMessage";
+import { SessionRunStopFence, stoppedSessionPatch } from "./sessionRunStop";
+import { beginPendingMessage, cancelSessionRunRequest, conversationTurnMode, submitConversationMessage, submitSessionRun } from "./submitConversationMessage";
 import { markPermissionSettled, submitPermissionReply } from "./permissionReply";
 import {
   agentRuntimeApi,
@@ -560,8 +561,7 @@ function isTerminalSessionStatus(
     status === "completed" ||
     status === "failed" ||
     status === "cancelled" ||
-    status === "interrupted" ||
-    status === "paused"
+    status === "interrupted"
   );
 }
 
@@ -729,7 +729,7 @@ function emptyDetailPayload(): Pick<
 
 
 
-const settlingStops = new Map<string, Promise<unknown>>();
+const stoppedRuns = new SessionRunStopFence();
 
 function isActiveSessionStatus(
   status: AgentSession["status"] | undefined,
@@ -1238,6 +1238,7 @@ function foldLiveEvent(
   event: SessionLiveEvent,
   streamSessionId?: string,
 ): void {
+  if (stoppedRuns.rejectsEvent(event)) return;
   
   const streamVisible =
     streamSessionId === undefined ||
@@ -1678,6 +1679,8 @@ export interface AgentSessionStoreState {
   contextCompactionNotice: ContextCompactionNotice | null;
 
   inputQueues: Record<string, QueuedInput[]>;
+  pendingQueueItems: Record<string, QueuedInput[]>;
+  inputQueueRevisions: Record<string, number>;
 
   setProjectId: (projectId: string | null) => void;
   setDraftMode: (mode: AgentSessionMode) => void;
@@ -1790,7 +1793,8 @@ export interface AgentSessionStoreState {
   enqueueSessionInput: (
     sessionId: string,
     body: SessionInputBody,
-  ) => Promise<void>;
+    activeRunId?: string | null,
+  ) => Promise<"sent" | "queued">;
   removeQueuedInput: (sessionId: string, itemId: string) => Promise<void>;
   moveQueuedInput: (
     sessionId: string,
@@ -1798,7 +1802,7 @@ export interface AgentSessionStoreState {
     target: QueuedMoveTarget,
   ) => Promise<void>;
   forceQueuedInput: (sessionId: string, itemId: string) => Promise<void>;
-  setInputQueue: (sessionId: string, items: QueuedInput[]) => void;
+  setInputQueue: (sessionId: string, items: QueuedInput[], revision?: number) => void;
   cancelSessionRun: (
     sessionId: string,
     options?: { includeAgents?: boolean },
@@ -1955,6 +1959,8 @@ export const useAgentSessionStore = create<AgentSessionStoreState>(
     streamingCompletedSteps: [],
     contextCompactionNotice: null,
     inputQueues: {},
+    pendingQueueItems: {},
+    inputQueueRevisions: {},
 
     setDraftMode: (draftMode) => set({ draftMode }),
 
@@ -1979,7 +1985,7 @@ export const useAgentSessionStore = create<AgentSessionStoreState>(
           get().selectedSessionId !== sessionId
         )
           return;
-        const items = mergeInteractions(interactions);
+        const items = mergeInteractions(interactions).filter(item => !stoppedRuns.isStoppedRun(item.runId));
         set({
           interactionState: {
             sessionId,
@@ -2209,6 +2215,7 @@ export const useAgentSessionStore = create<AgentSessionStoreState>(
                     session,
                   );
                   
+                  if (live && stoppedRuns.rejectsSession(session)) return live;
                   if (
                     live &&
                     isTerminalSessionStatus(live.status) &&
@@ -2277,6 +2284,7 @@ export const useAgentSessionStore = create<AgentSessionStoreState>(
         
         return;
       }
+      if (stoppedRuns.rejectsSession(session)) return;
       
       if (session.parentSessionId) {
         if (session.projectId === get().projectId && session.sessionMetadata?.subagentKind !== "side-chat") {
@@ -2771,7 +2779,7 @@ export const useAgentSessionStore = create<AgentSessionStoreState>(
         
         releaseSessionLiveSubscription();
       }
-      if (isActiveSessionStatus(session?.status) || session?.status === "queued" || session?.status === "paused") {
+      if (isActiveSessionStatus(session?.status) || session?.status === "queued") {
         void get().loadInputQueue(sessionId);
       }
 
@@ -3264,7 +3272,7 @@ export const useAgentSessionStore = create<AgentSessionStoreState>(
               if (refresh.again) continue;
               if (!isCurrent() || session.projectId !== targetProjectId) return;
               set((state) => ({ sessions: [...state.sessions.filter((item) => item.id !== session.id), session] }));
-              if (isActiveSessionStatus(session.status) || session.status === "queued" || session.status === "paused") {
+              if (isActiveSessionStatus(session.status) || session.status === "queued") {
                 void get().loadInputQueue(targetSessionId);
               }
             }
@@ -3511,6 +3519,7 @@ export const useAgentSessionStore = create<AgentSessionStoreState>(
                               merged.timelineMessages = upsertById(merged.timelineMessages, previewTimelineMessage(liveRow));
                           }
                         }
+                        merged = stoppedRuns.settleHistory(merged);
                         
                         if (!isSessionHistoryReading(targetSessionId) && !merged.historyPagesLoaded)
                           merged = compactSessionTail(merged);
@@ -3760,28 +3769,27 @@ export const useAgentSessionStore = create<AgentSessionStoreState>(
       if (previous && resting)
         get().patchSession(sessionId, {
           status: "running",
+          completedAt: null,
           blockedReason: null,
           pendingResumeToken: null,
+          sessionMetadata: { manualStop: null },
           updatedAt: new Date().toISOString(),
         });
+      const optimistic = get().sessions.find(session => session.id === sessionId);
       try {
-        
-        await settlingStops.get(sessionId)?.catch(() => undefined);
-        await agentRuntimeApi.submitRun(
+        const { run, stopRequested } = await submitSessionRun(
           sessionId,
           { message, locale: useShellStore.getState().preferences.locale },
           crypto.randomUUID(),
           "continue",
         );
+        if (!stopRequested && get().sessions.find(session => session.id === sessionId) === optimistic &&
+            ["queued", "running", "waiting_permission", "waiting_input"].includes(run.status))
+          get().patchSession(sessionId, { activeRunId: run.id });
       } catch (error) {
         
-        if (previous && resting)
-          get().patchSession(sessionId, {
-            status: previous.status,
-            blockedReason: previous.blockedReason,
-            pendingResumeToken: previous.pendingResumeToken,
-            updatedAt: previous.updatedAt,
-          });
+        if (previous && resting && get().sessions.find(session => session.id === sessionId) === optimistic)
+          get().patchSession(sessionId, previous);
         throw error;
       } finally {
         flushLiveEvents();
@@ -3878,14 +3886,35 @@ export const useAgentSessionStore = create<AgentSessionStoreState>(
     sendSessionMessage: async (sessionId, body) => {
       ensureLiveStream(sessionId);
       const payload = withSkillReferences(body);
-      await submitConversationMessage(sessionId, {
-        message: payload.message, contentParts: payload.contentParts,
-        messageSource: payload.messageSource,
-        references: payload.references,
-        model: payload.model ?? undefined, reasoningEffort: payload.reasoningEffort ?? undefined,
-        permissionTier: payload.permissionTier,
-        locale: useShellStore.getState().preferences.locale,
-      }, conversationTurnMode(get().sessions.find((s) => s.id === sessionId)));
+      const previous = get().sessions.find(session => session.id === sessionId);
+      const mode = conversationTurnMode(previous);
+      if (previous && !isActiveSessionStatus(previous.status))
+        get().patchSession(sessionId, { status: "running", completedAt: null,
+          blockedReason: null, pendingResumeToken: null, sessionMetadata: { manualStop: null },
+          updatedAt: new Date().toISOString() });
+      const optimistic = get().sessions.find(session => session.id === sessionId);
+      let run: AgentRun;
+      let stopRequested = false;
+      try {
+        ({ run, stopRequested } = await submitConversationMessage(sessionId, {
+          message: payload.message, contentParts: payload.contentParts,
+          messageSource: payload.messageSource,
+          references: payload.references,
+          model: payload.model ?? undefined, reasoningEffort: payload.reasoningEffort ?? undefined,
+          permissionTier: payload.permissionTier,
+          locale: useShellStore.getState().preferences.locale,
+        }, mode));
+      } catch (error) {
+        if (previous && optimistic !== previous &&
+            get().sessions.find(session => session.id === sessionId) === optimistic)
+          get().patchSession(sessionId, previous);
+        throw error;
+      }
+      const current = get().sessions.find(session => session.id === sessionId);
+      if (!stopRequested && current && isActiveSessionStatus(current.status) && !stoppedRuns.isStoppedRun(run.id) &&
+          (!current?.activeRunId || current.activeRunId === run.id) &&
+          ["queued", "running", "waiting_permission", "waiting_input"].includes(run.status))
+        get().patchSession(sessionId, { status: "running", activeRunId: run.id });
       flushLiveEvents();
       void get().refreshSessions();
       if (get().selectedSessionId === sessionId) void get().refreshDetail();
@@ -3894,8 +3923,7 @@ export const useAgentSessionStore = create<AgentSessionStoreState>(
     submitOrEnqueueSessionInput: async (sessionId, body) => {
       const session = get().sessions.find((s) => s.id === sessionId);
       if (canEnqueueSessionInput(session)) {
-        await get().enqueueSessionInput(sessionId, withSkillReferences(body));
-        return "queued";
+        return get().enqueueSessionInput(sessionId, body, session?.activeRunId);
       }
       await get().sendSessionMessage(sessionId, body);
       return "sent";
@@ -3912,8 +3940,8 @@ export const useAgentSessionStore = create<AgentSessionStoreState>(
         do {
           refresh.again = false;
           try {
-            const { items } = await agentRuntimeApi.listInputQueue(sessionId);
-            if (!refresh.again) get().setInputQueue(sessionId, items);
+            const { items, projectionRevision } = await agentRuntimeApi.listInputQueue(sessionId);
+            if (!refresh.again) get().setInputQueue(sessionId, items, projectionRevision);
           } catch {
           }
         } while (refresh.again);
@@ -3927,9 +3955,38 @@ export const useAgentSessionStore = create<AgentSessionStoreState>(
       }
     },
 
-    enqueueSessionInput: async (sessionId, body) => {
-      await agentRuntimeApi.enqueueInput(sessionId, body);
-      await get().loadInputQueue(sessionId);
+    enqueueSessionInput: async (sessionId, input, activeRunId) => {
+      const body = withSkillReferences(input);
+      const requestId = crypto.randomUUID();
+      const steer = activeRunId && useShellStore.getState().preferences.busySendStrategy === "steer"
+        && !body.references?.some(ref => ref.kind !== "file");
+      const pending = steer ? beginPendingMessage(sessionId, body, requestId, activeRunId) : undefined;
+      if (!steer) {
+        const preview: QueuedInput = { ...body, id: requestId, model: body.model ?? null, enqueuedAt: new Date().toISOString() };
+        set(s => ({ pendingQueueItems: { ...s.pendingQueueItems, [sessionId]: [...(s.pendingQueueItems[sessionId] ?? []), preview] } }));
+      }
+      try {
+        const result = await agentRuntimeApi.enqueueInput(sessionId, {
+          ...body, requestId, ...(steer ? { steerRunId: activeRunId } : {}),
+        });
+        if ("guided" in result) return "sent";
+        pending?.clear(sessionId, requestId);
+        if (result.projectionRevision !== undefined)
+          get().setInputQueue(sessionId, result.items, result.projectionRevision);
+        else await get().loadInputQueue(sessionId);
+        return "queued";
+      } catch (error) {
+        pending?.clear(sessionId, requestId);
+        throw error;
+      } finally {
+        if (!steer) set(s => {
+          const previews = { ...s.pendingQueueItems };
+          const rest = previews[sessionId]?.filter(item => item.id !== requestId);
+          if (rest?.length) previews[sessionId] = rest;
+          else delete previews[sessionId];
+          return { pendingQueueItems: previews };
+        });
+      }
     },
 
     removeQueuedInput: async (sessionId, itemId) => {
@@ -3953,8 +4010,10 @@ export const useAgentSessionStore = create<AgentSessionStoreState>(
           },
         });
       try {
-        await agentRuntimeApi.forceQueuedInput(sessionId, itemId);
-        await get().loadInputQueue(sessionId);
+        const result = await agentRuntimeApi.forceQueuedInput(sessionId, itemId);
+        if (result.projectionRevision !== undefined)
+          get().setInputQueue(sessionId, result.items, result.projectionRevision);
+        else await get().loadInputQueue(sessionId);
         
         
         
@@ -3964,7 +4023,7 @@ export const useAgentSessionStore = create<AgentSessionStoreState>(
           pending.clear(sessionId, requestId);
       } catch (error) {
         pending.clear(sessionId, requestId);
-        await get().loadInputQueue(sessionId);
+        void get().loadInputQueue(sessionId);
         throw error;
       }
     },
@@ -3983,49 +4042,77 @@ export const useAgentSessionStore = create<AgentSessionStoreState>(
       }
     },
 
-    setInputQueue: (sessionId, items) => {
-      set((s) => ({
+    setInputQueue: (sessionId, items, revision) => {
+      set((s) => revision !== undefined && revision < (s.inputQueueRevisions[sessionId] ?? 0) ? s : ({
+        ...(revision === undefined ? {} : { inputQueueRevisions: { ...s.inputQueueRevisions, [sessionId]: revision } }),
         inputQueues: { ...s.inputQueues, [sessionId]: items },
       }));
     },
 
     cancelSessionRun: async (sessionId, options) => {
-      
-      const previous = get().sessions.find((session) => session.id === sessionId);
-      const pausable =
-        previous !== undefined &&
-        (isActiveSessionStatus(previous.status) || previous.status === "queued");
-      if (previous && pausable)
-        get().patchSession(sessionId, {
-          status: "paused",
-          activeRunId: null,
-          blockedReason: null,
-          pendingResumeToken: null,
-          updatedAt: new Date().toISOString(),
-        });
-      const stopRequest = options
-        ? agentRuntimeApi.cancelSession(sessionId, previous?.activeRunId, options)
-        : agentRuntimeApi.cancelSession(sessionId, previous?.activeRunId);
-      settlingStops.set(sessionId, stopRequest);
+      const before = get();
+      const previous = before.sessions.find(session => session.id === sessionId);
+      const active = previous && (isActiveSessionStatus(previous.status) ||
+        previous.status === "queued" || previous.status === "stopping");
+      const at = new Date().toISOString();
+      if (previous && active) {
+        if (before.selectedSessionId === sessionId) flushStreamingDeltas();
+        stoppedRuns.stop(previous, before.steps, at, before.selectedSessionId === sessionId ? before.streamingStepId : undefined);
+        const visible = get().selectedSessionId === sessionId;
+        const history = visible ? get() : get().sessionDetailCache[sessionId];
+        if (history) {
+          const settled = stoppedRuns.settleHistory(history);
+          set(state => ({
+            ...(visible ? {
+              runs: settled.runs, steps: settled.steps, toolCalls: settled.toolCalls,
+              permissions: settled.permissions,
+              streamingCompletedSteps: snapshotCurrentStep(state),
+              streamingStepId: null, streamingLive: EMPTY_STREAMING_BUFFERS, streamingRetry: null,
+              interactionState: null,
+            } : {}),
+            ...(state.sessionDetailCache[sessionId] ? {
+              sessionDetailCache: { ...state.sessionDetailCache,
+                [sessionId]: { ...stoppedRuns.settleHistory(state.sessionDetailCache[sessionId]), live: undefined } },
+            } : {}),
+          }));
+        }
+        if (visible) {
+          clearStreamingBuffers();
+          ++interactionRefreshVersion;
+        }
+        get().patchSession(sessionId, stoppedSessionPatch(previous, at));
+      }
+      let stoppedTargetRunId = previous?.activeRunId;
       try {
-        await stopRequest;
+        await cancelSessionRunRequest({ sessionId, runId: previous?.activeRunId, options,
+          isSuperseded: runId => {
+            const activeRunId = get().sessions.find(session => session.id === sessionId)?.activeRunId;
+            return Boolean(activeRunId && activeRunId !== runId);
+          },
+          onTarget: runId => {
+            stoppedTargetRunId = runId;
+            if (previous && !previous.activeRunId)
+              stoppedRuns.stop({ ...previous, activeRunId: runId }, [], at);
+          },
+        });
       } catch (error) {
-        
-        if (previous && pausable)
-          get().patchSession(sessionId, {
-            status: previous.status,
-            activeRunId: previous.activeRunId,
-            blockedReason: previous.blockedReason,
-            pendingResumeToken: previous.pendingResumeToken,
-            updatedAt: previous.updatedAt,
-          });
+        const current = get().sessions.find(session => session.id === sessionId);
+        if (!current?.activeRunId || current.activeRunId === stoppedTargetRunId)
+          stoppedRuns.release(stoppedTargetRunId ?? null);
+        // A rejected stop can restore only its own optimistic transition.
+        if (previous && active && current?.updatedAt === at &&
+            current.status === "interrupted" && current.activeRunId === null) {
+          get().patchSession(sessionId, { ...previous,
+            sessionMetadata: { ...previous.sessionMetadata, manualStop: previous.sessionMetadata?.manualStop ?? null } });
+          if (get().selectedSessionId === sessionId)
+            set({ runs: before.runs, steps: before.steps, toolCalls: before.toolCalls,
+              permissions: before.permissions, interactionState: before.interactionState });
+        }
         throw error;
       } finally {
-        if (settlingStops.get(sessionId) === stopRequest)
-          settlingStops.delete(sessionId);
         flushLiveEvents();
         void get().refreshSessions();
-        void get().refreshDetail();
+        if (get().selectedSessionId === sessionId) void get().refreshDetail();
       }
     },
 
@@ -4147,6 +4234,7 @@ export const useAgentSessionStore = create<AgentSessionStoreState>(
     },
 
     patchSession: (sessionId, patch) => {
+      if (patch.activeRunId && stoppedRuns.rejectsSession({ activeRunId: patch.activeRunId })) return false;
       let patched = false;
       const previous = get().sessions.find(session => session.id === sessionId);
       if ((patch.status !== undefined && patch.status !== previous?.status) ||
@@ -4177,8 +4265,7 @@ export const useAgentSessionStore = create<AgentSessionStoreState>(
         patch.status === "completed" ||
         patch.status === "failed" ||
         patch.status === "cancelled" ||
-        patch.status === "interrupted" ||
-        patch.status === "paused";
+        patch.status === "interrupted";
       if (
         terminal &&
         get().selectedSessionId === sessionId &&
@@ -4222,6 +4309,7 @@ export function forgetProjectSessionCache(projectId: string): void {
 
 export function resetWorkspaceSessionCache(): void {
   resetSessionListCache();
+  stoppedRuns.clear();
   inactiveProjectDetails.clear();
   hydratedChildSessions.clear();
 }

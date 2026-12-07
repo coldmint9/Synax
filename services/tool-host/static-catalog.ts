@@ -13,7 +13,7 @@ import {
   CUA_SERVER_ID,
   LEGACY_CUA_SERVER_ID,
 } from "../local-node/infrastructure/mcp/runtime-cua-config.js";
-import { BROWSER_ENTRIES } from "./providers/browser/browser-manifest.js";
+import { isBrowserMcpTool } from "../mcp/browser/browser-manifest.js";
 import { isMcpServerToolName } from "./providers/mcp/mcp-names.js";
 import { COMMAND_MANAGE_TOOL_ID } from "./providers/workspace/async-commands.js";
 import {
@@ -39,7 +39,6 @@ function staticHostToolIds(options: StaticHostToolCatalogOptions): string[] {
     
     
     COMMAND_MANAGE_TOOL_ID,
-    ...BROWSER_ENTRIES.map((entry) => entry.name),
   ];
 }
 
@@ -71,7 +70,7 @@ export function staticHostToolNames(
 
 
 export function isDiscoverableHostToolName(name: string): boolean {
-  if (isCuaServerToolId(name)) return false;
+  if (isCuaServerToolId(name) || isBrowserMcpTool(name)) return false;
   return isMcpServerToolName(name);
 }
 

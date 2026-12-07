@@ -722,6 +722,11 @@ impl Writer {
                 self.ensure_step(index);
                 self.push_thought_delta(&event);
             }
+            "user-guidance" => {
+                let message = &event["message"];
+                self.append_entity("runtime.message", message.clone()).await?;
+                self.publish(json!({"type":"message","message":live_message(message)}));
+            }
             "assistant-message" => {
                 let index = self.event_step(&event);
                 self.ensure_step(index);

@@ -7,7 +7,7 @@ import { agentRuntimeRoutes } from '../agent-runtime/index.js';
 beforeEach(resetAgentRuntimeFixtures);
 
 it.each(
-  (['running', 'paused', 'completed'] as const).flatMap(status =>
+  (['running', 'interrupted', 'completed'] as const).flatMap(status =>
     [false, true].map(cold => ({ status, cold }))),
 )('opens a $status merge child created by another host (cold session cache: $cold)', async ({ status, cold }) => {
   const parent = agentSessionRuntime.create({

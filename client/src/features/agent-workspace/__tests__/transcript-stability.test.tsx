@@ -226,7 +226,7 @@ describe.skip("transcript rows follow output, not session status", () => {
     rerender(
       <SessionStaticTimeline
         {...baseProps}
-        session={session("paused")}
+        session={session("interrupted")}
         isRunning={false}
         excludeStepId={null}
       />,

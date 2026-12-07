@@ -503,6 +503,8 @@ async function settleStoppedEngineRun(
 export interface StopSessionEngineRunsInput {
   sessionIds: readonly string[];
   reason: string;
+  /** Exact runs captured before an immediate local stop publishes terminal state. */
+  capturedRuns?: readonly AgentRun[];
   
   expected?: { sessionId: string; runId: string };
 }
@@ -523,7 +525,9 @@ export async function stopSessionEngineRuns(
   const stopped: string[] = [];
   let available: boolean | undefined;
   for (const sessionId of new Set(input.sessionIds)) {
-    const runs = await listSessionEngineRuns(sessionId);
+    const runs = input.capturedRuns
+      ? input.capturedRuns.filter((run) => run.sessionId === sessionId && isSessionEngineRun(run))
+      : await listSessionEngineRuns(sessionId);
     
     if (runs.length === 0) continue;
     if (available === undefined)
@@ -543,7 +547,10 @@ export async function stopSessionEngineRuns(
           409,
         );
     }
-    for (const run of runs) {
+    const targets = input.expected?.sessionId === sessionId
+      ? runs.filter((run) => run.id === input.expected?.runId)
+      : runs;
+    for (const run of targets) {
       const loopId = engineLoopId(run);
       if (!loopId) {
         if (run.status === "queued") {

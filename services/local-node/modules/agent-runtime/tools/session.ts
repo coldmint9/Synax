@@ -67,7 +67,7 @@ export function createSessionStatusTool(
     description:
       'Report runtime state for one or more sessions: status, active run, waiting or blocked reason, pending resume token, recovery flag, run/step/tool totals and direct child sessions. Defaults to the current session.',
     progressiveDetails:
-      'Statuses follow the UI projection: queued, running, stopping, waiting_permission, waiting_input, paused, completed, failed, cancelled, interrupted. Unknown ids are returned in missing; when every id is unknown the call fails with SESSION_NOT_FOUND. Analytics come from the persisted session projection and never read a transcript.',
+      'Statuses follow the UI projection: queued, running, stopping, waiting_permission, waiting_input, completed, failed, cancelled, interrupted. Unknown ids are returned in missing; when every id is unknown the call fails with SESSION_NOT_FOUND. Analytics come from the persisted session projection and never read a transcript.',
   }, sessionStatusQuerySchema, (args, id) => service.status(args, id),
     result => `会话状态 ${result.items.length}${result.missing.length ? ` · 缺失 ${result.missing.length}` : ''}`);
 }

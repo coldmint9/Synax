@@ -17,8 +17,7 @@ describe("deriveThreadStatus (design §4.1)", () => {
     ["failed", "failed"],
     ["waiting_permission", "waiting"],
     ["waiting_input", "waiting"],
-    ["paused", "paused"],
-    ["cancelled", "stopped"],
+        ["cancelled", "stopped"],
     ["interrupted", "stopped"],
     ["queued", "running"],
     ["running", "running"],
@@ -31,15 +30,15 @@ describe("deriveThreadStatus (design §4.1)", () => {
   });
 
   it("blocked wins over every session state", () => {
-    for (const session of ["failed", "waiting_input", "paused", "running", "completed", null] as FlowSessionState[])
+    for (const session of ["failed", "waiting_input", "interrupted", "running", "completed", null] as FlowSessionState[])
       expect(at({ blocked: true, session, inflight: true, hasPending: true, gateFull: true })).toBe("blocked");
   });
 
-  it("orders failed > waiting > paused > stopped > running > queued > completed", () => {
+  it("orders failed > waiting > stopped > stopped > running > queued > completed", () => {
     
     expect(at({ session: "failed", hasPending: true, gateFull: true })).toBe("failed");
     expect(at({ session: "waiting_input", hasPending: true, gateFull: true })).toBe("waiting");
-    expect(at({ session: "paused", hasPending: true, gateFull: true })).toBe("paused");
+    expect(at({ session: "interrupted", hasPending: true, gateFull: true })).toBe("stopped");
     expect(at({ session: "interrupted", hasPending: true, gateFull: true })).toBe("stopped");
     expect(at({ session: "running", hasPending: true, gateFull: true })).toBe("running");
   });
@@ -61,7 +60,7 @@ describe("deriveThreadStatus (design §4.1)", () => {
   });
 
   it("only returns contract statuses", () => {
-    const sessions: FlowSessionState[] = ["stopping", "queued", "running", "waiting_permission", "waiting_input", "paused", "completed", "failed", "cancelled", "interrupted", "idle", null];
+    const sessions: FlowSessionState[] = ["stopping", "queued", "running", "waiting_permission", "waiting_input", "interrupted", "completed", "failed", "cancelled", "interrupted", "idle", null];
     for (const session of sessions)
       for (const blocked of [false, true])
         for (const inflight of [false, true])
@@ -78,7 +77,7 @@ describe("deriveThreadStatus (design §4.1)", () => {
 describe("run gate (design §8)", () => {
   it("counts queued/running/stopping only", () => {
     expect(["queued", "running", "stopping"].every((s) => occupiesRunSlot(s as FlowSessionState))).toBe(true);
-    expect(["idle", "completed", "waiting_input", "waiting_permission", "paused", "failed", null].some((s) => occupiesRunSlot(s as FlowSessionState))).toBe(false);
+    expect(["idle", "completed", "waiting_input", "waiting_permission", "interrupted", "failed", null].some((s) => occupiesRunSlot(s as FlowSessionState))).toBe(false);
     expect(countRunSlots(["running", "idle", "queued", "stopping", "waiting_input", null])).toBe(3);
   });
 

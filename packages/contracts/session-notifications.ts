@@ -3,7 +3,6 @@ const notificationKinds = [
   "input",
   "approval",
   "failed",
-  "paused",
   "interrupted",
   "cancelled",
 ] as const;
@@ -49,7 +48,6 @@ const NOTIFIABLE_STATUSES: ReadonlyMap<string, SessionNotificationKind> = new Ma
   ["waiting_permission", "approval"],
   ["completed", "completed"],
   ["failed", "failed"],
-  ["paused", "paused"],
   ["interrupted", "interrupted"],
   ["cancelled", "cancelled"],
 ]);
@@ -102,7 +100,7 @@ export function quietSessionNotification(
 ): boolean {
   if (session.parentSessionId) return kind !== "input" && kind !== "approval";
   if (kind === "completed" && session.sessionMetadata?.backgroundTaskWatch) return true;
-  return kind === "paused" && Boolean(session.sessionMetadata?.manualStop);
+  return (kind === "interrupted" || kind === "cancelled") && Boolean(session.sessionMetadata?.manualStop);
 }
 
 const text = (value: string | null | undefined, limit: number) =>
@@ -129,8 +127,7 @@ export function sessionNotificationPayload(
         input: "需要你提供输入",
         approval: "需要你审批",
         failed: "会话执行失败",
-        paused: "会话已暂停",
-        interrupted: "会话已中断",
+        interrupted: "会话已停止",
         cancelled: "会话已取消",
       }
     : {
@@ -138,8 +135,7 @@ export function sessionNotificationPayload(
         input: "Your input is needed",
         approval: "Approval required",
         failed: "Session failed",
-        paused: "Session paused",
-        interrupted: "Session interrupted",
+        interrupted: "Session stopped",
         cancelled: "Session canceled",
       };
   const fallback = zh
@@ -148,7 +144,6 @@ export function sessionNotificationPayload(
         input: "点击打开会话并回答问题。",
         approval: "点击查看待确认的操作。",
         failed: "点击查看详情并继续处理。",
-        paused: "点击查看进度，可随时继续。",
         interrupted: "点击查看中断前的执行结果。",
         cancelled: "点击查看详情。",
       }
@@ -157,7 +152,6 @@ export function sessionNotificationPayload(
         input: "Open the session to answer the pending question.",
         approval: "Open the session to review the operation.",
         failed: "Open the session for details.",
-        paused: "Open the session to review it and resume when ready.",
         interrupted: "Open the session to review where it stopped.",
         cancelled: "Open the session for details.",
       };

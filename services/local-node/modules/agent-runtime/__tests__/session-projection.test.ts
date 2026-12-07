@@ -46,7 +46,7 @@ describe('projectSessionState', () => {
     expect(projectSessionState(session('failed')).status).toBe('failed')
   })
 
-  it.each(['cancelled', 'interrupted'] as const)(
+  it.each(['cancelled'] as const)(
     'projects terminal Synax %s as completed',
     (status) => expect(projectSessionState(session(status)).status).toBe('completed'),
   )
@@ -56,11 +56,11 @@ describe('projectSessionState', () => {
   })
 
   it.each(['synax', 'goal', 'explorer'])(
-    'preserves resumable paused sessions for %s',
+    'normalizes legacy paused sessions as stopped for %s',
     (profileId) => {
       const row = { ...session('paused', profileId), pendingResumeToken: 'resume-token' }
-      expect(projectSessionState(row)).toBe(row)
-      expect(projectSessionState(row).pendingResumeToken).toBe('resume-token')
+      expect(projectSessionState(row).status).toBe('interrupted')
+      expect(projectSessionState(row).activeRunId).toBeNull()
     },
   )
 
@@ -118,7 +118,7 @@ describe('projectRuntimeSessionEvent', () => {
         { patch: { status: 'interrupted' } },
         session('running'),
       ),
-    ).toEqual({ status: 'completed' })
+    ).toEqual({ status: 'interrupted' })
   })
 
   it('does not replay the copy status on metadata-only events', () => {

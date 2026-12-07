@@ -1,3 +1,5 @@
+import { browserToolId } from '../../../mcp/browser/browser-manifest.js';
+import { bindValidatedAssets, getAsset } from '../../modules/agent-runtime/media-assets.js';
 import { createHash } from 'node:crypto';
 import { effectiveTurnMcpIds } from '../../modules/agent-runtime/turn-reference-state.js';
 import { z } from 'zod/v4'
@@ -261,6 +263,24 @@ function buildTool(serverId: string, tool: McpRuntimeToolDef, serverName: string
           result: { ok: false, error: result.error ?? 'MCP tool failed', structuredContent: result.structuredContent },
           displaySummary: truncate(result.error ?? 'MCP tool failed'),
           artifacts: [],
+        }
+      }
+      if (id === browserToolId('screenshot')) {
+        const image = result.contentParts?.find((part) => part.type === 'image')
+        if (!image || image.type !== 'image') throw new Error('Browser MCP returned no screenshot image.')
+        const asset = getAsset(image.assetId, session.projectId)
+        await bindValidatedAssets(input.sessionId, [asset])
+        const metadata = record(result.structuredContent) ? result.structuredContent : {}
+        const url = typeof metadata.url === 'string' ? metadata.url : undefined
+        const displaySummary = url ? `Screenshot of ${url}` : 'Browser screenshot'
+        return {
+          contentParts: result.contentParts,
+          result: { ok: true, text: result.text, structuredContent: result.structuredContent, asset },
+          displaySummary,
+          artifacts: [{
+            kind: 'evidence', title: 'Browser screenshot', summary: displaySummary, risk: 'low',
+            metadata: { assetId: asset.id, url },
+          }],
         }
       }
       return {

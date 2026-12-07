@@ -51,15 +51,15 @@ it("posts JSON without putting tokens in URLs and validates only safe account fi
   fetchMock.mockResolvedValue(
     Response.json({
       id: 1,
-      username: "mint",
-      name: "Mint",
+      username: "developer",
+      name: "Developer",
       private_token: "do-not-return",
     }),
   );
   expect(await validateGitLabAccount("GITLAB.COM:443", "new-token")).toEqual({
     host: "gitlab.com",
-    username: "mint",
-    name: "Mint",
+    username: "developer",
+    name: "Developer",
   });
   await gitLabRequest(
     "gitlab.example.com",

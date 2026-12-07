@@ -73,7 +73,7 @@ export const AgentConversationView = memo(function AgentConversationView({
   const isRunning =
     session?.status === "running" && Boolean(session.activeRunId);
   const isResumable =
-    !submitting && !historicalPage &&
+    !submitting && !historicalPage && !session?.sessionMetadata?.manualStop &&
     !(session?.status === "failed" && failureInTimeline) &&
     (session?.status === "interrupted" || session?.status === "failed");
   const cat = session ? getSessionCategory(session.profileId) : null;

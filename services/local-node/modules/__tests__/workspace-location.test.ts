@@ -17,10 +17,10 @@ const wsl = (
 
 describe("workspace locations", () => {
   it("maps WSL paths to internal UNC paths and parses them back", () => {
-    const location = wsl("/home/mint/project with space", "Ubuntu 24.04");
+    const location = wsl("/home/developer/project with space", "Ubuntu 24.04");
     const hostPath = workspaceLocationHostPath(location);
     expect(hostPath).toBe(
-      "\\\\wsl.localhost\\Ubuntu 24.04\\home\\mint\\project with space",
+      "\\\\wsl.localhost\\Ubuntu 24.04\\home\\developer\\project with space",
     );
     expect(parseWslUncPath(hostPath)).toEqual(location);
   });
@@ -33,8 +33,8 @@ describe("workspace locations", () => {
   });
 
   it("recognizes /mnt drive paths as the same physical Windows directory", () => {
-    expect(physicalLocationKey(wsl("/mnt/c/Users/Mint/Repo"))).toBe(
-      physicalLocationKey({ kind: "host", path: "C:\\Users\\Mint\\Repo" }),
+    expect(physicalLocationKey(wsl("/mnt/c/Users/Developer/Repo"))).toBe(
+      physicalLocationKey({ kind: "host", path: "C:\\Users\\Developer\\Repo" }),
     );
   });
 

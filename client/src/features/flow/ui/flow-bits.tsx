@@ -17,7 +17,6 @@ export const FLOW_STATUS_LABEL: Record<FlowThreadStatus, I18nKey> = {
   blocked: "flowStatusBlocked",
   failed: "flowStatusFailed",
   waiting: "flowStatusWaiting",
-  paused: "flowStatusPaused",
   stopped: "flowStatusStopped",
   running: "flowStatusRunning",
   queued: "flowStatusQueued",
@@ -193,7 +192,6 @@ const STATUS_TONE: Record<FlowThreadStatus, Tone> = {
   completed: "success",
   failed: "danger",
   stopped: "danger",
-  paused: "default",
 };
 
 

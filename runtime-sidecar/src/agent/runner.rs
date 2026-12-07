@@ -40,34 +40,37 @@ const MAX_RUN_INPUT_RECEIPTS: usize = 128;
 const MAX_RUN_INPUT_BYTES: usize = 64 * 1024;
 
 
-#[derive(Debug, Deserialize, PartialEq)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct RunInput {
     pub run_id: Option<String>,
     pub message: String,
+    pub user_input: Option<crate::session::contracts::SessionInput>,
     
     pub replace_key: Option<String>,
     #[serde(default)]
     pub wake_on_finish: bool,
 }
 
+struct PendingRunInput {
+    parts: Vec<Value>,
+    bytes: usize,
+    replace_key: Option<String>,
+    wake_on_finish: bool,
+}
+
 #[derive(Default)]
 struct RunInputs {
-    pending: Vec<RunInput>,
+    pending: Vec<PendingRunInput>,
     receipts: VecDeque<(String, [u8; 32])>,
 }
 
 impl RunInputs {
     fn append_to_prompt(&mut self, prompt: &mut Vec<Value>) {
-        if self.pending.is_empty() {
-            return;
+        let parts: Vec<_> = self.pending.drain(..).flat_map(|input| input.parts).collect();
+        if !parts.is_empty() {
+            prompt.push(json!({"role":"user","content":parts}));
         }
-        let parts: Vec<_> = self
-            .pending
-            .drain(..)
-            .map(|input| json!({"type":"text","text":input.message}))
-            .collect();
-        prompt.push(json!({"role":"user","content":parts}));
     }
 }
 
@@ -1157,6 +1160,19 @@ impl AgentLoopManager {
             .map(drop)
     }
 
+    pub(crate) async fn run_input_media_policy(
+        &self,
+        loop_id: &str,
+    ) -> Result<(usize, Option<crate::llm::contract::ImageInput>), LoopError> {
+        let handle = self.get(loop_id).await?;
+        let state = handle.state.lock().await;
+        let provider = &state.execution.request.provider;
+        Ok((
+            crate::session::history::media_share(provider.max_request_bytes),
+            provider.image_input.clone(),
+        ))
+    }
+
     
     
     pub(crate) async fn deliver_run_input(
@@ -1165,6 +1181,8 @@ impl AgentLoopManager {
         session_id: &str,
         request_id: &str,
         input: RunInput,
+        mut parts: Vec<Value>,
+        record: Option<Value>,
     ) -> Result<bool, LoopError> {
         let handle = self.get(loop_id).await?;
         let mut state = handle.state.lock().await;
@@ -1185,6 +1203,7 @@ impl AgentLoopManager {
         }
         let fingerprint: [u8; 32] = Sha256::digest(serde_json::to_vec(&(
             &input.message,
+            &input.user_input,
             &input.replace_key,
             input.wake_on_finish,
         ))?)
@@ -1208,7 +1227,7 @@ impl AgentLoopManager {
         {
             return Ok(false);
         }
-        let inputs = &mut state.run_inputs;
+        let inputs = &state.run_inputs;
         let replaced = input.replace_key.as_ref().and_then(|key| {
             inputs
                 .pending
@@ -1220,17 +1239,70 @@ impl AgentLoopManager {
             .iter()
             .enumerate()
             .filter(|(index, _)| Some(*index) != replaced)
-            .map(|(_, pending)| pending.message.len())
+            .map(|(_, pending)| pending.bytes)
             .sum::<usize>();
+        if !input.message.is_empty() {
+            parts.push(json!({"type":"text","text":input.message}));
+        }
+        let size = if record.is_some() {
+            parts
+                .iter()
+                .map(|part| {
+                    part["text"]
+                        .as_str()
+                        .or_else(|| part["data"].as_str())
+                        .or_else(|| part["image"].as_str())
+                        .or_else(|| part["source"]["data"].as_str())
+                        .map_or(0, str::len)
+                })
+                .sum()
+        } else {
+            input.message.len()
+        };
+        let limit = if record.is_some() {
+            MAX_PENDING_EVENT_BYTES
+        } else {
+            MAX_RUN_INPUT_BYTES
+        };
         if (replaced.is_none() && inputs.pending.len() >= MAX_PENDING_RUN_INPUTS)
-            || input.message.len() + bytes > MAX_RUN_INPUT_BYTES
+            || size + bytes > limit
         {
             return Err("run input capacity exceeded".into());
         }
+        // Publish the user record and admit the prompt under the same loop lock.
+        if let Some(message) = record {
+            let seq = state.execution.sequence + 1;
+            let mut event = LoopEvent::encode(
+                loop_id,
+                seq,
+                json!({"type":"user-guidance","message":message}),
+            )?;
+            let bytes = event.bytes.len();
+            if state.pending_bytes + bytes > MAX_PENDING_EVENT_BYTES - TERMINAL_RESERVE {
+                return Err("run input delivery is full".into());
+            }
+            event._budget = Some(
+                handle
+                    .budget
+                    .try_reserve(bytes, false)
+                    .ok_or("run input delivery is full")?,
+            );
+            state.pending_bytes += bytes;
+            state.execution.sequence = seq;
+            state.events.push_back(event);
+            handle.changed.send_modify(|revision| *revision += 1);
+        }
+        let inputs = &mut state.run_inputs;
+        let pending = PendingRunInput {
+            parts,
+            bytes: size,
+            replace_key: input.replace_key,
+            wake_on_finish: input.wake_on_finish,
+        };
         if let Some(index) = replaced {
-            inputs.pending[index] = input;
+            inputs.pending[index] = pending;
         } else {
-            inputs.pending.push(input);
+            inputs.pending.push(pending);
         }
         if inputs.receipts.len() == MAX_RUN_INPUT_RECEIPTS {
             inputs.receipts.pop_front();
@@ -1821,10 +1893,11 @@ async fn run_loop(handle: &LoopHandle) -> Result<LoopFinish, LoopError> {
                 return Ok(LoopFinish::Done(step, disposition));
             }
             Phase::Model { step, attempt } => {
-                if attempt == 0 && execution.compacted_step != Some(step) {
+                if attempt == 0 {
                     let mut state = handle.state.lock().await;
                     if !state.run_inputs.pending.is_empty() && !state.execution.cancel_requested {
                         let mut next = state.execution.clone();
+                        next.compacted_step = None;
                         state.run_inputs.append_to_prompt(
                             &mut Arc::make_mut(&mut next.request).provider.prompt,
                         );

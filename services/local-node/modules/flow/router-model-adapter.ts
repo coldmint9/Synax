@@ -160,7 +160,7 @@ const systemPrompt = (memberAgent: boolean) => [
     ? "- 查询现成的业务数量、状态或群内进度，用 replyKind=status_digest，交给能读取对应数据的成员直接回答。单次只读查询无需创建事项或选择执行工作区。"
     : "- 群内事项进度用 replyKind=status_digest。需要查外部业务数据时用 new_thread，由执行者读取实际数据。",
   `- 寒暄、点名、闲聊、问大家意见用 smalltalk${memberAgent ? "" : " 并写 replyText"}。用户叫“你们/大家/都/一起”回话时，为每位应答成员分别写一个 smalltalk 决定。需要动手执行或持续调查时用 new_thread。`,
-  "- control：暂停/继续/停止某个事项。",
+  "- control：停止或继续某个事项。",
   "- clarify：仅当分不清续写 A 还是 B 时使用。分不清新开还是续写时，选 continue。与现有事项都无关的新工作，才选 new_thread。",
   "",
   "示例输出：",

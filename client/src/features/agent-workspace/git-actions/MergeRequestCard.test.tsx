@@ -153,11 +153,11 @@ describe("merge request native card", () => {
     data.pr.stats = { additions: 120, deletions: 30, files: 6 };
     data.pr.review = {
       required: 2,
-      approvedBy: ["mint"],
-      reviewers: ["mint", "ana"],
+      approvedBy: ["developer"],
+      reviewers: ["developer", "ana"],
     };
     data.pr.commits = [
-      { sha: "c".repeat(40), title: "Fix session", author: "mint", createdAt: "" },
+      { sha: "c".repeat(40), title: "Fix session", author: "developer", createdAt: "" },
     ];
     vi.mocked(remotePrApi.get).mockResolvedValue(data);
     render(<MergeRequestCard reference={reference} />);

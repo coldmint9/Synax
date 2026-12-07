@@ -1,6 +1,6 @@
 import http from "node:http";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -16,7 +16,8 @@ import type { AgentRun, AgentRuntimeMessage, PermissionDecision, ToolCallRecord 
 import { runtimeHistory } from "../sidecar/runtime-history.js";
 import { runtimeSessionControl } from "../sidecar/runtime-session-control.js";
 import { skillRegistry } from "../../skills/skill-registry.js";
-import { skillSourceService } from "../../skills/skill-source-service.js";
+import { resolveBuiltinSkillsRoot } from "../../skills/paths.js";
+import { DEFAULT_WORKFLOW_SKILL_ID } from "../default-workflow-skill.js";
 
 type Scenario = "playbook-entry" | "selected" | "preview" | "invalid-preview" | "forbidden" | "execute-plan";
 let scenario: Scenario;
@@ -58,7 +59,7 @@ beforeEach(async () => {
       chunk({}, "tool_calls");
     };
     if (scenario === "playbook-entry" && requests.length === 1) {
-      call("file.read", { path: path.join(root, "poteto-mode", "playbooks", "investigation.md") });
+      call("file.read", { path: workflowPlaybook() });
     } else if (scenario === "execute-plan" && requests.length === 1) {
       call("plan.propose", { title: "Inspection", objective: "Inspect the repository", steps: [
         { id: "inspect", title: "Inspect", description: "Read source files", dependsOn: [], expectedFiles: [] },
@@ -95,10 +96,21 @@ afterEach(async () => {
 });
 
 const skillId = "synax-builtin/synax-explore";
-async function skillCalls(runId?: string): Promise<ToolCallRecord[]> {
+const workflowPlaybook = () =>
+  path.join(resolveBuiltinSkillsRoot(), "poteto-mode", "playbooks", "investigation.md");
+/** Every skill.load the runtime issued, the default workflow skill included. */
+async function allSkillCalls(runId?: string): Promise<ToolCallRecord[]> {
   const calls = await runtimeHistory.listHistoryObjects(sessionId, "list_tool_calls") as ToolCallRecord[];
   return calls.filter((call) => (!runId || call.runId === runId) &&
     (call.toolId === "skill_load" || call.toolId === "skill.load"));
+}
+/** Selected and configured skills only: every session loads the workflow skill once. */
+async function skillCalls(runId?: string): Promise<ToolCallRecord[]> {
+  return (await allSkillCalls(runId)).filter((call) => skillIdOf(call) !== DEFAULT_WORKFLOW_SKILL_ID);
+}
+function skillIdOf(call: ToolCallRecord): string | undefined {
+  // History keeps skill.load arguments as a JSON summary, not the live input object.
+  try { return (JSON.parse(call.inputSummary) as { skillId?: string }).skillId; } catch { return undefined; }
 }
 
 function expectPairedSkill(index: number, record: ToolCallRecord, id: string, excerpt: string): void {
@@ -138,15 +150,7 @@ async function run(message: string, selected = false) {
   return result;
 }
 
-it("loads the external playbook entry before the first provider request and reuses it", async () => {
-  const directory = path.join(root, "poteto-mode");
-  await mkdir(path.join(directory, "playbooks"), { recursive: true });
-  await writeFile(path.join(directory, "SKILL.md"), [
-    "---", "name: poteto-mode", "description: Route engineering tasks to a playbook.",
-    "disable-model-invocation: true", "---", "Read the [Investigation playbook](playbooks/investigation.md).",
-  ].join("\n"));
-  await writeFile(path.join(directory, "playbooks", "investigation.md"), "Trace the retry stop condition.");
-  skillSourceService.createSource({ id: "external", label: "External skills", type: "local", config: { scanPaths: [root] } });
+it("loads the bundled workflow skill before the first provider request and reuses it", async () => {
   scenario = "playbook-entry";
   const original = "Explain when retries stop. Keep the repository read-only.";
   await run(original);
@@ -156,12 +160,14 @@ it("loads the external playbook entry before the first provider request and reus
   expect(instructions).toContain("as the default engineering workflow");
   expect(requests[0].tools.map(tool => tool.function.name)).not.toContain("pstack_record");
   expect(JSON.stringify(requests[0].messages.filter(message => message.role === "user"))).toContain(original);
-  const calls = await skillCalls();
+  const calls = await allSkillCalls();
   expect(calls).toHaveLength(1);
   expect(calls[0].status).toBe("completed");
-  expectPairedSkill(0, calls[0], "external/poteto-mode", "playbooks/investigation.md");
+  expectPairedSkill(0, calls[0], DEFAULT_WORKFLOW_SKILL_ID, "# Poteto mode");
+  // The receipt's installPath is the base every relative playbook path resolves from.
+  const playbook = await readFile(workflowPlaybook(), "utf8");
   const playbookResult = requests[1].messages.find(message => message.role === "tool" && message.tool_call_id === "call-1");
-  expect(JSON.stringify(playbookResult?.content)).toContain("Trace the retry stop condition.");
+  expect(JSON.stringify(playbookResult?.content)).toContain(playbook.trim().split("\n")[2] ?? "Investigation");
   const history = await runtimeHistory.listMessageHistory(sessionId) as AgentRuntimeMessage[];
   expect(history.filter(message => message.role === "user").map(message => message.content)).toEqual([original]);
   const followup = await run("Explain how the cache invalidates entries.");
@@ -183,7 +189,9 @@ it("drops the old built-in playbook policy and skill index when an existing sess
   });
   await run("Continue examining retry handling.");
   const instructions = JSON.stringify(requests[0].messages.filter(message => message.role === "system"));
-  expect(instructions).not.toMatch(/pstack|synax-builtin\/architect/);
+  expect(instructions).not.toContain("## pstack policy");
+  expect(instructions).not.toContain("Load synax-builtin/architect.");
+  expect(instructions).toContain("## pstack playbooks");
   expect(requests[0].tools.map(tool => tool.function.name)).not.toContain("pstack_record");
   expect(await skillCalls()).toEqual([]);
 });
@@ -306,7 +314,7 @@ it("keeps the real permission checkpoint for a runtime-requested skill load", as
   await answerEnginePermission({ sessionId, permissionId: permission.id, reply: "once" });
   await coordinator.waitForIdle();
   expect((await runFromHistory(accepted.run.id)).status).toBe("completed");
-  const calls = await skillCalls();
+  const calls = await allSkillCalls();
   expect(calls).toHaveLength(1);
   expect(requests).toHaveLength(1);
   expectPairedSkill(0, calls[0], skillId, "Investigate architecture");

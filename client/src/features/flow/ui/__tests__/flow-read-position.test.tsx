@@ -1,7 +1,9 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useFlowStore } from "../../data/flow-store";
+import { flowApi } from "../../../../adapters/transport/flow";
+import type { FlowThread } from "../../data/flow-types";
 
 const HEAD = 3;
 
@@ -106,4 +108,26 @@ describe("flow read position", () => {
     expect(useFlowStore.getState().summaries.c1?.unread).toBe(1);
     expect(row.textContent).toContain("1");
   });
+});
+
+it("stops a thread immediately and preserves a newer run when stop fails", async () => {
+  let rejectStop: (error: Error) => void = () => {};
+  vi.mocked(flowApi.controlThread).mockReturnValueOnce(new Promise((_, reject) => { rejectStop = reject; }));
+  render(<MemoryRouter initialEntries={["/flow?channel=c1"]}><FlowPage /></MemoryRouter>);
+  await waitFor(() => expect(useFlowStore.getState().channels.c1).toBeDefined());
+  const running: FlowThread = {
+    id: "stop-thread", channelId: "c1", projectId: "p1", ownerAgentId: "a1", rootSessionId: "session-1",
+    title: "Stop this work", brief: "", status: "running", revision: 1, createdAt: "", updatedAt: "",
+  };
+  act(() => {
+    useFlowStore.getState().updateChannel("c1", (state) => ({ ...state, threads: { ...state.threads, [running.id]: running } }));
+    useFlowStore.getState().setDrawer({ open: true, threadId: running.id, tab: "threads" });
+  });
+  fireEvent.click(await screen.findByRole("button", { name: /^(停止|Stop)$/ }));
+  expect(useFlowStore.getState().channels.c1.threads[running.id].status).toBe("stopped");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  const nextRun: FlowThread = { ...running, revision: 2 };
+  act(() => useFlowStore.getState().updateChannel("c1", (state) => ({ ...state, threads: { ...state.threads, [running.id]: nextRun } })));
+  await act(async () => rejectStop(new Error("Old stop failed")));
+  expect(useFlowStore.getState().channels.c1.threads[running.id]).toBe(nextRun);
 });

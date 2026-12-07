@@ -20,6 +20,9 @@ export function LayoutSection() {
     (s) => s.preferences.keepRunningOnLock,
   );
   const foldWorkRuns = useShellStore((s) => s.preferences.sessionFoldWorkRuns);
+  const busySendStrategy = useShellStore(s => s.preferences.busySendStrategy);
+  const setBusySendStrategy = useShellStore(s => s.setBusySendStrategy);
+  const sendLabel = zh ? "运行中发送消息" : "Messages sent during a run";
   const showThinking = useShellStore((s) => s.preferences.sessionShowThinking);
   const agentFontSize = useShellStore((s) => s.preferences.agentFontSize);
   const userMessageFontWeight = useShellStore(
@@ -92,6 +95,22 @@ export function LayoutSection() {
             checked={showThinking}
             onChange={setShowThinking}
             aria-label={t("settingsShowThinking")}
+          />
+        </FormRow>
+
+        <FormRow label={sendLabel}>
+          <SettingsSelect
+            className="w-48 max-w-full"
+            selectedKey={busySendStrategy}
+            onSelectionChange={key => {
+              if (key === "queue" || key === "steer") setBusySendStrategy(key);
+            }}
+            disallowEmptySelection
+            aria-label={sendLabel}
+            options={[
+              { key: "queue", label: zh ? "排队，运行结束后发送" : "Queue until the run ends" },
+              { key: "steer", label: zh ? "直接引导下一步" : "Guide the next step" },
+            ]}
           />
         </FormRow>
 

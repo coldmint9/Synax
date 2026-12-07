@@ -27,7 +27,7 @@ const githubRow = {
   base: { ref: "main", sha: base, repo: { full_name: "acme/app" } },
   mergeable: true,
   mergeable_state: "clean",
-  user: { login: "mint" },
+  user: { login: "developer" },
   updated_at: "2026-10-22",
 };
 const gitlabRow = {
@@ -44,7 +44,7 @@ const gitlabRow = {
   source_project_id: 1,
   target_project_id: 1,
   detailed_merge_status: "mergeable",
-  author: { username: "mint" },
+  author: { username: "developer" },
   head_pipeline: { id: 123, status: "success" },
 };
 describe("remote repository identity", () => {
@@ -267,7 +267,7 @@ describe("GitHub/GitLab provider API", () => {
           {
             id: "c".repeat(40),
             title: "Fix sessions",
-            author_name: "mint",
+            author_name: "developer",
             created_at: "2026-10-01",
           },
         ];
@@ -299,7 +299,7 @@ describe("GitHub/GitLab provider API", () => {
     expect(pr.commits?.[0]).toMatchObject({
       sha: "c".repeat(40),
       title: "Fix sessions",
-      author: "mint",
+      author: "developer",
     });
     expect(pr.stats).toEqual({ additions: 2, deletions: 1, files: 1 });
   });

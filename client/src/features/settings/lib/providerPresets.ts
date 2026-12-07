@@ -22,11 +22,6 @@ export type ModelMeta = {
 
 export const BUILTIN_API_PROVIDER_IDS = ["openai", "anthropic"] as const;
 export const CUSTOM_API_PREFIX = "custom-api:";
-export const CC_SWITCH_GATEWAY_ID = "custom-api:cc-switch-gateway";
-export const CC_SWITCH_GATEWAY_URL = "http://127.0.0.1:15721";
-export const CC_SWITCH_GATEWAY_KEY = "PROXY_MANAGED";
-export const CC_SWITCH_CHATGPT_GATEWAY_ID = "custom-api:cc-switch-chatgpt";
-export const CC_SWITCH_CHATGPT_GATEWAY_PATH = "/claude-desktop/v1";
 
 
 export const API_FORMAT_OPTIONS: { key: ApiFormat; label: string }[] = [
@@ -117,7 +112,6 @@ export type ApiProviderDraft = {
   label: string;
   description: string;
   format: ApiFormat;
-  connectionMode?: "direct" | "gateway";
   mediaAdapter?: MediaAdapter;
   baseUrl: string;
   apiKey: string;
@@ -590,7 +584,6 @@ export function buildApiDrafts(
       label: provider.label || preset?.label || provider.id,
       description: provider.description ?? preset?.description ?? "",
       format,
-      connectionMode: connection?.extra?.connectionMode === "gateway" ? "gateway" : "direct",
       mediaAdapter: connection?.mediaAdapter,
       baseUrl:
         connection?.baseUrl ?? preset?.defaultBaseUrl ?? defaultBaseUrl(format),
@@ -682,7 +675,6 @@ export function createCustomDraft(
     label: `Custom API ${count}`,
     description: "",
     format: "openai",
-    connectionMode: "direct",
     baseUrl: "",
     apiKey: "",
     apiKeyMasked: "",
@@ -698,38 +690,6 @@ export function createCustomDraft(
     validating: false,
     modelMessage: null,
     validationMessage: null,
-  };
-}
-
-
-export function createCcSwitchGatewayDraft(): ApiProviderDraft {
-  return {
-    ...createCustomDraft([]),
-    id: CC_SWITCH_GATEWAY_ID,
-    label: "CC Switch",
-    format: "anthropic",
-    connectionMode: "gateway",
-    baseUrl: CC_SWITCH_GATEWAY_URL,
-    apiKey: CC_SWITCH_GATEWAY_KEY,
-    model: "claude-sonnet-5",
-    models: ["claude-sonnet-5"],
-    modelOptions: ["claude-sonnet-5"],
-  };
-}
-
-
-export function createCcSwitchChatGptDraft(): ApiProviderDraft {
-  const alias = "claude-sonnet-5";
-  return {
-    ...createCustomDraft([]),
-    id: CC_SWITCH_CHATGPT_GATEWAY_ID,
-    label: "CC Switch · ChatGPT",
-    format: "anthropic",
-    connectionMode: "gateway",
-    baseUrl: `${CC_SWITCH_GATEWAY_URL}${CC_SWITCH_CHATGPT_GATEWAY_PATH}`,
-    model: alias,
-    models: [alias],
-    modelOptions: [alias],
   };
 }
 
@@ -769,7 +729,6 @@ export function draftToConnection(draft: ApiProviderDraft): ProviderConnection {
     extra: {
       kind: "api",
       apiFormat: draft.format,
-      ...(draft.connectionMode === "gateway" ? { connectionMode: "gateway" } : {}),
       model: draft.model || undefined,
       ...(draft.maxOutputTokens?.trim() ? { maxOutputTokens: Number(draft.maxOutputTokens) } : {}),
       ...(draft.reasoningEfforts?.length

@@ -330,7 +330,7 @@ describe("InputQueueStrip media rendering", () => {
     expect(screen.getByText(/help me with this screenshot/)).toBeDefined();
   });
 
-  it("spins on the message being forced instead of showing the grid loader", async () => {
+  it("takes the forced message out of the queue count before the host replies", async () => {
     let finish: () => void = () => {};
     const onForce = vi.fn(
       () => new Promise<void>((resolve) => { finish = resolve; }),
@@ -351,18 +351,11 @@ describe("InputQueueStrip media rendering", () => {
       forceButton.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
     expect(onForce).toHaveBeenCalledWith("q-1");
-    expect(pills[0]).toHaveAttribute("aria-busy", "true");
-    expect(pills[0]!.querySelector("[data-loading-icon]")).not.toBeNull();
-    
-    expect(container.querySelector(".loading-state-cell")).toBeNull();
-    expect(pills[0]!.textContent).not.toMatch(
-      /正在切换到插队消息|Starting forced message/,
-    );
+    expect(screen.getByText("Queue (1)")).toBeInTheDocument();
     expect(pills[1]).not.toHaveAttribute("aria-busy");
-    expect(pills[1]!.querySelector("[data-loading-icon]")).toBeNull();
     await act(async () => finish());
-    expect(pills[0]).not.toHaveAttribute("aria-busy");
-    expect(pills[0]!.querySelector("[data-loading-icon]")).toBeNull();
+    // The host still lists the item, so the action can be retried.
+    expect(screen.getByText("Queue (2)")).toBeInTheDocument();
   });
 
 });

@@ -117,7 +117,6 @@ describe("edit availability follows the session run", () => {
     "running",
     "waiting_permission",
     "waiting_input",
-    "paused",
   ])("hides editing while the session is %s and keeps copy", () => {
     history.settled = false;
     render(<UserMessageBlock messageId="user1" content="Original" />);

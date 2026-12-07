@@ -8,7 +8,7 @@ import {
   rmSync,
 } from "node:fs";
 import { rm } from "node:fs/promises";
-import { join, relative, sep } from "node:path";
+import { basename, join, relative, sep } from "node:path";
 import { validateCuaArtifact } from "./validate-cua-artifact.js";
 
 const root = join(import.meta.dirname, "..");
@@ -173,6 +173,7 @@ cpSync(mcpSource, join(serverDist, "mcp"), {
 await rm(join(serverDist, "skills/builtin"), generatedDirectoryCleanup);
 cpSync(join(root, "services/local-node/skills/builtin"), join(serverDist, "skills/builtin"), {
   recursive: true,
+  filter: (source) => !["node_modules", ".DS_Store"].includes(basename(source)),
 });
 cpSync(join(root, "services/local-node/modules/agent-runtime/synax/builtin/AGENTS.md"), join(serverDist, "instructions/AGENTS.md"));
 

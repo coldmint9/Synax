@@ -103,7 +103,7 @@ export function sessionBackgroundOnly(
     case "stopping":
       return sessionRunOrigin(session) !== "user";
     default:
-      
+      // waiting_input / waiting_permission / interrupted / failed:
       
       
       return false;

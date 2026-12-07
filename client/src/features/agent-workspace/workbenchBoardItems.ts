@@ -53,12 +53,11 @@ function sessionColumn(status: AgentSession["status"]): WorkbenchBoardColumnId |
   if (
     status === "running" ||
     status === "queued" ||
-    status === "stopping" ||
-    status === "paused"
+    status === "stopping"
   ) {
     return "working";
   }
-  if (status === "completed" || status === "failed") return "done";
+  if (status === "completed" || status === "failed" || status === "interrupted" || status === "cancelled") return "done";
   return null;
 }
 

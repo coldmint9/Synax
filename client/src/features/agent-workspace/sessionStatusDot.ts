@@ -22,14 +22,11 @@ const TONE_BY_STATUS: Record<string, SessionStatusTone> = {
   
   waiting_permission: "warning",
   waiting_input: "warning",
-  
-  interrupted: "warning",
-  paused: "warning",
   running: "running",
   stopping: "running",
   queued: "running",
   completed: "success",
-  
+  // Stopped runs are neither pending nor in flight and add no dot.
 };
 
 

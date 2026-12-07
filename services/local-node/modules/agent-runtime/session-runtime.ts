@@ -20,7 +20,7 @@ import { AgentValidationError } from "./runtime-errors.js";
 import { makeRuntimeId,nowIso } from "./runtime-ids.js";
 import { sessionHooks } from "./session-hooks.js";
 import { normalizeSessionPromptMetadata } from "./session-metadata.js";
-import { stopSessionEngineRuns } from "./session-engine-lifecycle.js";
+import { isActiveRunStatus, isSessionEngineRun, stopSessionEngineRuns } from "./session-engine-lifecycle.js";
 import {
 rebuildSessionPermissionRules,
 resolveInheritedPermissionTier,
@@ -331,9 +331,9 @@ export class AgentSessionRuntime {
     return this.store.listSessionTree(sessionId);
   }
 
-  
+  /** Stop the current run and preserve its transcript. */
   cancel(sessionId: string): AgentSession {
-    return this.stopTree(sessionId, "paused");
+    return this.stopTree(sessionId, "interrupted");
   }
 
   
@@ -341,7 +341,7 @@ export class AgentSessionRuntime {
     return this.stopTree(sessionId, "interrupted");
   }
 
-  private stopTree(sessionId: string, rootStatus: "paused" | "interrupted"): AgentSession {
+  private stopTree(sessionId: string, rootStatus: "interrupted"): AgentSession {
     
     const tree = sessionStopTargets(
       this.store.listSessionTree(sessionId),
@@ -362,17 +362,20 @@ export class AgentSessionRuntime {
         ].includes(session.status),
     );
     const ids = targets.map((session) => session.id);
-    
-    void stopSessionEngineRuns({ sessionIds: ids, reason: "User stopped run." }).catch(error => {
-      logger.error({ sessionId, error }, "Session engine shutdown could not be confirmed");
-      this.store.updateSessionMetadata(sessionId, { runtimeControl: { state: "unconfirmed", reason: String(error) } });
+    const capturedRuns = targets.flatMap((session) =>
+      this.store.listRuns(session.id).filter((run) => isActiveRunStatus(run.status) && isSessionEngineRun(run)),
+    );
+    // Capture loop identities before publishing the terminal mirror state.
+    // A background stop must never enumerate a newly admitted run.
+    void stopSessionEngineRuns({ sessionIds: ids, capturedRuns, reason: "User stopped run." }).catch(error => {
+      logger.error({ sessionId, runIds: capturedRuns.map((run) => run.id), error }, "Stopped run cleanup failed");
     });
     for (const session of targets)
       this.stopOne(session.id, session.id === sessionId ? rootStatus : "interrupted");
     return this.store.getSession(sessionId);
   }
 
-  private stopOne(sessionId: string, status: "paused" | "interrupted"): void {
+  private stopOne(sessionId: string, status: "interrupted"): void {
     
     this.store.updateSessionMetadata(sessionId, {
       manualStop: { at: nowIso(), reason: "Stopped by user." },
@@ -410,7 +413,7 @@ export class AgentSessionRuntime {
     this.store.updateSession(sessionId, {
       status,
       updatedAt: now,
-      completedAt: status === "interrupted" ? now : null,
+      completedAt: now,
       resultSummary: reason,
       blockedReason: null,
       activeRunId: null,
@@ -420,7 +423,7 @@ export class AgentSessionRuntime {
       sessionId,
       type: "progress_updated",
       summary: "Session stopped",
-      payload: { reason, preservedEvents: true, resumable: status === "paused" },
+      payload: { reason, preservedEvents: true, resumable: false },
     });
   }
 

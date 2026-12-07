@@ -16,7 +16,6 @@ export type FlowSessionState =
   | "running"
   | "waiting_permission"
   | "waiting_input"
-  | "paused"
   | "completed"
   | "failed"
   | "cancelled"
@@ -52,8 +51,6 @@ export function deriveThreadStatus(input: FlowThreadStatusInput): FlowThreadStat
     case "waiting_permission":
     case "waiting_input":
       return "waiting";
-    case "paused":
-      return "paused";
     case "cancelled":
     case "interrupted":
       return "stopped";

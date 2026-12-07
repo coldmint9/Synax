@@ -15,5 +15,11 @@
     }
   },
   "include": ["services/**/*.ts", "packages/**/*.ts"],
-  "exclude": ["node_modules", "dist", "client"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    "client",
+    "services/local-node/skills/builtin/poteto-mode/scripts",
+    "services/local-node/skills/builtin/statechart/scripts"
+  ]
 }

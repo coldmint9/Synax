@@ -55,12 +55,12 @@ function row(id: string, overrides: Partial<NonNullable<CorrectionRow['correctio
 describe('sanitizer', () => {
   it('replaces paths, addresses and accounts with plain placeholders', () => {
     const result = sanitizeText(
-      '改 /Users/mint/workspace/app/src/a.ts 和 ~/notes/x.md，联系 dev@corp.example.com，' +
-        '服务在 http://api.synax.internal:8080/v1 和 10.2.3.4:9000，用户名: mint，手机 13812345678',
+      '改 /Users/fixture-user/workspace/app/src/a.ts 和 ~/notes/x.md，联系 dev@corp.example.com，' +
+        '服务在 http://api.fixture.internal:8080/v1 和 10.2.3.4:9000，用户名: fixture-user，手机 14000000000',
     );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.text).not.toMatch(/mint|corp\.example|synax\.internal|10\.2\.3\.4|13812345678/);
+    expect(result.text).not.toMatch(/fixture-user|corp\.example|fixture\.internal|10\.2\.3\.4|14000000000/);
     expect(result.text).toContain('<路径>');
     expect(result.text).toContain('<内部地址>');
     expect(result.redactions['absolute-path']).toBe(1);
@@ -116,16 +116,16 @@ describe('reflect / correct / automate-me', () => {
 
   it('folds one subject\'s own lessons into one personal draft without naming them', () => {
     const rows = [
-      row('u1', { rootCause: 'expression', lesson: '回复用中文，少用列表' }, { scope: 'user', subjectId: 'mint@corp' }),
-      row('u2', { rootCause: 'expression', lesson: '先说结论再说过程' }, { scope: 'user', subjectId: 'mint@corp' }),
+      row('u1', { rootCause: 'expression', lesson: '回复用中文，少用列表' }, { scope: 'user', subjectId: 'fixture-user@corp' }),
+      row('u2', { rootCause: 'expression', lesson: '先说结论再说过程' }, { scope: 'user', subjectId: 'fixture-user@corp' }),
       row('u3', { lesson: '别人的习惯不该混进来' }, { scope: 'user', subjectId: 'someone-else' }),
     ];
-    const draft = draftPersonalMode(rows, 'mint@corp');
+    const draft = draftPersonalMode(rows, 'fixture-user@corp');
     expect(draft?.source).toBe('automate-me');
     expect(draft?.body).toContain('先说结论再说过程');
     expect(draft?.body).not.toContain('别人的习惯');
-    expect(JSON.stringify(draft)).not.toContain('mint@corp');
-    const drafts = learnFromCorrections({ rows: [...rows, row('p1')], subjectId: 'mint@corp' });
+    expect(JSON.stringify(draft)).not.toContain('fixture-user@corp');
+    const drafts = learnFromCorrections({ rows: [...rows, row('p1')], subjectId: 'fixture-user@corp' });
     expect(drafts.map((d) => d.source)).toEqual(['reflect', 'automate-me']);
   });
 });
@@ -133,14 +133,14 @@ describe('reflect / correct / automate-me', () => {
 describe('prepared skill', () => {
   it('drops a guard rule that only made sense with a local path, and falls back to prose', () => {
     const [draft] = learnFromCorrections({
-      rows: [row('g', { guardRules: [{ pathGlob: '/Users/mint/app/*.lock' }] })],
+      rows: [row('g', { guardRules: [{ pathGlob: '/Users/fixture-user/app/*.lock' }] })],
     });
     const result = prepareLearnedSkill(draft!);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.skill.guardRules).toEqual([]);
     expect(result.skill.level).toBe('prose');
-    expect(result.skill.body).not.toContain('/Users/mint');
+    expect(result.skill.body).not.toContain('/Users/fixture-user');
   });
 
   it('is stable across runs and refuses a draft that carries a secret', () => {

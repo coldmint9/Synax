@@ -7,7 +7,6 @@ const CANONICAL_SESSION_STATUSES = new Set<AgentSession['status']>([
   'running',
   'waiting_permission',
   'waiting_input',
-  'paused',
   'completed',
   'failed',
   'cancelled',
@@ -19,7 +18,6 @@ const CANONICAL_SESSION_STATUSES = new Set<AgentSession['status']>([
 
 
 const SETTLED_SESSION_STATUSES = new Set<string>([
-  'paused',
   'completed',
   'failed',
   'cancelled',
@@ -28,7 +26,7 @@ const SETTLED_SESSION_STATUSES = new Set<string>([
 
 
 export function normalizeAgentSessionStatus(status: unknown): AgentSession['status'] {
-  
+  if (status === 'paused') return 'interrupted';
   if (status === 'blocked') return 'completed';
   return CANONICAL_SESSION_STATUSES.has(status as AgentSession['status'])
     ? status as AgentSession['status']
@@ -38,14 +36,17 @@ export function normalizeAgentSessionStatus(status: unknown): AgentSession['stat
 
 export function projectSessionState(session: any): any {
   const input = session as AgentSession;
-  const normalizedStatus = normalizeAgentSessionStatus(input.status);
-  const normalized = normalizedStatus === input.status ? input : { ...input, status: normalizedStatus };
+  const rawStatus: string = input.status;
+  const normalizedStatus = normalizeAgentSessionStatus(rawStatus);
+  const normalized = rawStatus === 'paused'
+    ? { ...input, status: normalizedStatus, activeRunId: null, pendingResumeToken: null, blockedReason: null }
+    : normalizedStatus === input.status ? input : { ...input, status: normalizedStatus };
   const control = normalized.sessionMetadata?.runtimeControl as { state?: string; reason?: string } | undefined;
   if (control?.state === 'unconfirmed') return { ...normalized, status: 'completed', blockedReason: null } as any;
   if (SYNAX_PROFILES.has(normalized.profileId)) {
-    if (normalized.status === 'waiting_permission' || normalized.status === 'waiting_input' || normalized.status === 'paused' || normalized.status === 'queued') return normalized as any;
+    if (normalized.status === 'waiting_permission' || normalized.status === 'waiting_input' || normalized.status === 'queued') return normalized as any;
     if (normalized.status === 'running' || normalized.status === 'stopping') return { ...normalized, status: 'running' } as any;
-    if (normalized.status === 'failed') return normalized as any;
+    if (normalized.status === 'failed' || normalized.status === 'interrupted') return normalized as any;
     return { ...normalized, status: 'completed' } as any;
   }
   if (control?.state === 'stopping' && !SETTLED_SESSION_STATUSES.has(normalized.status)) return { ...normalized, status: 'stopping', blockedReason: control.reason ?? 'Stopping execution.' } as any;

@@ -107,7 +107,7 @@ export function backgroundTaskRows({
   ];
   for (const subagent of subagents) {
     if (subagent.workflowExecutor || workflowExecutors.has(subagent.id)) continue;
-    const live = isSubagentActive(subagent.status) || subagent.status === "paused";
+    const live = isSubagentActive(subagent.status);
     rows.push({
       kind: "task",
       id: subagent.id,

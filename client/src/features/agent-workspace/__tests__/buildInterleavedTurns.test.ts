@@ -392,3 +392,13 @@ it("does not hide ordinary replies quoting a command completion", () => {
   const turns = buildInterleavedTurns([makeStep()], [], [makeMessage({ content })]);
   expect(turns[0].blocks).toContainEqual({ type: "text", content, messageId: "msg-1" });
 });
+
+it("omits runtime auto-loaded skills but keeps model-initiated skill.load", () => {
+  const auto = makeToolCall({ id: "tc-auto", toolId: "skill_load", modelToolCallId: "turn_skill_abc123" });
+  const own = makeToolCall({ id: "tc-own", toolId: "skill.load", modelToolCallId: "toolu_own" });
+  const turns = buildInterleavedTurns([makeStep()], [auto, own], []);
+  const ids = turns[0].blocks.flatMap((block) =>
+    block.type === "tool_call" ? [block.call.id] : block.type === "tool_call_group" ? block.calls.map((c) => c.id) : [],
+  );
+  expect(ids).toEqual(["tc-own"]);
+});

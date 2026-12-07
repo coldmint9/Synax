@@ -7,6 +7,7 @@ export default defineConfig({
     cli: "cli/index.ts",
     "workers/code-mode": "services/local-node/modules/agent-runtime/code-mode/worker.mjs",
     
+    "workers/browser-mcp": "services/mcp/browser/server.ts",
     "workers/tool-host": "services/tool-host/main.ts",
   },
   format: ["cjs"],

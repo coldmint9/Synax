@@ -54,7 +54,7 @@ const RETRY_MARK = ":retry";
 
 const ACCEPTS_TURN: ReadonlySet<FlowSessionState> = new Set(["idle", "completed", "failed"]);
 
-const STOPPED: ReadonlySet<FlowSessionState> = new Set(["paused", "cancelled", "interrupted"]);
+const STOPPED: ReadonlySet<FlowSessionState> = new Set(["cancelled", "interrupted"]);
 
 export function sessionAccepts(state: FlowSessionState, entries: FlowMailItem[]): boolean {
   if (state === null) return false;

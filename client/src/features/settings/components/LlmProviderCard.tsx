@@ -12,12 +12,15 @@ import { ProviderLogo } from "../../../shared/ui/ProviderLogo";
 import { IconSurface } from "../../../shared/ui/IconSurface";
 import { useLocale } from "../../../shared/hooks/useLocale";
 import { LoadingIcon } from "@/shared/ui/ui/LoadingIcon";
+import type { ProviderProbe } from "../lib/providerProbe";
 
 interface LlmProviderCardProps {
   draft: ApiProviderDraft;
   isDefault: boolean;
   isSaved: boolean;
   saving: boolean;
+  /** The latest connectivity probe, only while it still describes this connection. */
+  probe?: ProviderProbe;
   expanded: boolean;
   onToggleExpand: () => void;
   onEdit: () => void;
@@ -30,6 +33,7 @@ export function LlmProviderCard({
   isDefault,
   isSaved,
   saving,
+  probe,
   expanded,
   onToggleExpand,
   onEdit,
@@ -38,6 +42,7 @@ export function LlmProviderCard({
 }: LlmProviderCardProps) {
   const { t } = useLocale();
   const logo = PROVIDER_LOGO_ASSETS[draft.id];
+  const connectivity = probeDetail(t, probe);
   
   const windowModels = modelsWithContextLimit(draft);
   const largestWindow = windowModels.reduce(
@@ -73,9 +78,6 @@ export function LlmProviderCard({
             {isDefault && (
               <span className="settings-chip">{t("llmCardDefault")}</span>
             )}
-            {draft.connectionMode === "gateway" && (
-              <span className="settings-chip">Gateway</span>
-            )}
           </div>
           <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground truncate">
             <span className="truncate font-mono">{draft.model}</span>
@@ -86,7 +88,7 @@ export function LlmProviderCard({
             )}
           </div>
         </div>
-        <StatusDot validating={draft.validating || saving} hasKey={isSaved} />
+        <StatusDot saving={saving} probe={probe} />
         {expanded ? (
           <ChevronDown size={14} className="text-muted-foreground" />
         ) : (
@@ -132,6 +134,10 @@ export function LlmProviderCard({
                     .join(" / ")
                 : "不限制"}
             </span>
+            <span className="text-muted-foreground">{t("llmCardConnectivity")}</span>
+            <span className={`min-w-0 break-words ${probe?.status === "failed" ? "text-destructive" : "text-foreground"}`}>
+              {connectivity}
+            </span>
           </div>
           <div className="flex items-center gap-2 pt-1">
             <Button size="sm" variant="secondary" onClick={onEdit}>
@@ -155,18 +161,44 @@ export function LlmProviderCard({
   );
 }
 
+/** What the dot stands for, shown on hover and in the expanded details. */
+function probeDetail(t: ReturnType<typeof useLocale>["t"], probe: ProviderProbe | undefined): string {
+  if (!probe) return t("llmProviderProbeUnknown");
+  if (probe.status === "checking") return t("llmProviderProbeChecking");
+  if (probe.status === "failed") return probe.error;
+  return `${t("llmProviderProbeOk")} · ${probe.latencyMs} ms`;
+}
+
 function StatusDot({
-  validating,
-  hasKey,
+  saving,
+  probe,
 }: {
-  validating: boolean;
-  hasKey: boolean;
+  saving: boolean;
+  probe?: ProviderProbe;
 }) {
-  if (validating)
-    return <LoadingIcon size={12} className="text-muted-foreground" />;
+  const { t } = useLocale();
+  const status = saving ? "checking" : (probe?.status ?? "unknown");
+  if (status === "checking")
+    return (
+      <LoadingIcon
+        size={12}
+        label={probe?.status === "checking" ? t("llmProviderProbeChecking") : undefined}
+        className="text-muted-foreground"
+      />
+    );
+  const tone =
+    status === "ok"
+      ? "bg-success"
+      : status === "failed"
+        ? "bg-destructive"
+        : "bg-muted-foreground/30";
+  const detail = probeDetail(t, probe);
   return (
-    <div
-      className={`h-2 w-2 rounded-full ${hasKey ? "bg-success" : "bg-muted-foreground/30"}`}
+    <span
+      role="img"
+      aria-label={detail}
+      title={detail}
+      className={`h-2 w-2 shrink-0 rounded-full ${tone}`}
     />
   );
 }

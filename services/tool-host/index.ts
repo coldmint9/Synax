@@ -26,13 +26,6 @@ export {
   type WorkspaceToolId,
 } from "./providers/workspace/index.js";
 export {
-  BrowserProvider,
-  createBrowserProvider,
-  type BrowserProviderDependencies,
-  type BrowserProviderOptions,
-  type BrowserToolSession,
-} from "./providers/browser/index.js";
-export {
   CodeProvider,
   createCodeProvider,
   type CodeExecutor,
@@ -88,7 +81,6 @@ export {
   type ToolHostServerOptions,
 } from "./server.js";
 export {
-  TOOL_HOST_ASSETS_DIR_ENV,
   TOOL_HOST_MCP_SERVERS_ENV,
   TOOL_HOST_READY_PREFIX,
   parseMcpServerConfigs,

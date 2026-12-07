@@ -19,7 +19,6 @@ const STATUS_KEYS: Record<string, I18nKey> = {
   failed: "workspaceStatusFailed",
   cancelled: "workspaceStatusCancelled",
   interrupted: "workspaceStatusInterrupted",
-  paused: "workspaceStatusPaused",
 };
 
 

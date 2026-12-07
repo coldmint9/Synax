@@ -203,8 +203,10 @@ export function stepsKey(steps: FlowStep[] | undefined): string {
 
 
 function withWorkspace(record: FlowThreadRecord): FlowThreadRecord {
-  if (record.view.projectId === record.projectId) return record;
-  return { ...record, view: { ...record.view, projectId: record.projectId } };
+  const legacyStatus: string = record.view.status;
+  const status = legacyStatus === "paused" ? "stopped" : record.view.status;
+  if (record.view.projectId === record.projectId && status === record.view.status) return record;
+  return { ...record, view: { ...record.view, projectId: record.projectId, status } };
 }
 
 

@@ -421,7 +421,7 @@ function resolveChildFinalState(
     return detectToolCallTextArtifact(child.resultSummary) ? "failed" : "completed";
   if (child?.status === "interrupted" || child?.status === "cancelled")
     return child.status;
-  return ["waiting_permission", "waiting_input", "paused"].includes(
+  return ["waiting_permission", "waiting_input"].includes(
     child?.status ?? "",
   )
     ? "waiting"

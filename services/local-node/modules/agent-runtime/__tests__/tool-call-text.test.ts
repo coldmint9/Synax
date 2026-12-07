@@ -9,7 +9,7 @@ const INCIDENT_ANSWER = `<｜｜DSML｜｜ calls>
 <｜｜DSML｜｜ invoke name="agent_execute">
 <｜｜DSML｜｜ parameter name="code" string="true">const r = await Promise.all([
   tools.call('file.list', {path: 'services/local-node/infrastructure'}),
-  tools.call('shell.exec', {command: "ls services/local-node/infrastructure/runtime/", workdir: '/Users/mint/workspace/synax-harness'}),
+  tools.call('shell.exec', {command: "ls services/local-node/infrastructure/runtime/", workdir: '/Users/developer/workspace/synax-harness'}),
 ]);
 return r;</｜｜DSML｜｜ parameter>
 </｜｜DSML｜｜ invoke>

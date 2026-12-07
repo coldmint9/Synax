@@ -19,7 +19,7 @@ vi.mock('../../../adapters/transport/runtimeEventBus',()=>({subscribe:()=>()=>{}
 vi.mock('../../../adapters/transport/conversationHistory',async(importOriginal)=>({...(await importOriginal<Record<string,unknown>>()),conversationHistoryApi:{list:vi.fn(),preview:vi.fn(),apply:vi.fn(),edit:vi.fn()}}));
 const cp={id:'cp',kind:'reply' as const,messageId:'msg',stepId:null,available:true,reason:null,hasLaterHistory:true,initialInput:false};
 const session={id:'s',status:'completed',sessionMetadata:{backend:{id:'native'}}} as unknown as AgentSession;
-const NON_TERMINAL_STATUSES=['stopping','queued','running','waiting_permission','waiting_input','paused'] as const;
+const NON_TERMINAL_STATUSES=['stopping','queued','running','waiting_permission','waiting_input'] as const;
 const TERMINAL_STATUSES=['completed','failed','cancelled','interrupted'] as const;
 function Trigger({action='rollback'}: {action?: 'rollback' | 'edit'}){const history=useSessionHistory();return <button onClick={()=>void (action === 'edit' ? history?.edit('msg','Edited') : history?.request(action,cp,'Edited'))}>Open</button>;}
 function ForkTrigger({mode='new_worktree'}:{mode?:'new_worktree'|'reuse_worktree'}){const history=useSessionHistory();return <button disabled={Boolean(history?.busy)} onClick={()=>void history?.request('fork',cp,undefined,mode)}>{`Fork ${mode}`}</button>;}
@@ -308,8 +308,8 @@ describe('history impact confirmation',()=>{
    expect(conversationHistoryApi.preview).not.toHaveBeenCalled();
    expect(conversationHistoryApi.apply).not.toHaveBeenCalled();
  });
-it('stops the running agents under a paused conversation before resending', async () => {
-  const paused={...session,status:'paused' as const};
+it('stops the running agents under a stopped conversation before resending', async () => {
+  const paused={...session,status:'interrupted' as const};
   const child={...session,id:'child',parentSessionId:'s',status:'running' as const};
   useAgentSessionStore.setState({sessions:[paused],childSessions:{s:[child]}});
   const stop=vi.spyOn(useAgentSessionStore.getState(),'cancelSessionRun').mockResolvedValue();

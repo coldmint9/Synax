@@ -129,7 +129,7 @@ describe("layered prompt composition", () => {
     );
   });
   it("shows browser screenshot evidence only when browser.screenshot is mounted", () => {
-    const prompt = buildLoopSystemPrompt({ ...base, availableToolIds: ["browser.screenshot"] });
+    const prompt = buildLoopSystemPrompt({ ...base, availableToolIds: ["mcp.builtin-synax-browser.screenshot"] });
     expect(prompt).toContain("## Result presentation");
     expect(prompt).toContain("### Screenshot evidence");
     expect(prompt).toContain("this reply must show that screenshot");
@@ -152,20 +152,20 @@ describe("layered prompt composition", () => {
       buildLoopSystemPrompt({ ...base, availableToolIds: ["bash"] }),
     ).not.toContain("this reply must show that screenshot");
     expect(
-      buildLoopSystemPrompt({ ...base, availableToolIds: ["browser.navigate"] }),
+      buildLoopSystemPrompt({ ...base, availableToolIds: ["mcp.builtin-synax-browser.navigate"] }),
     ).toContain("this reply must show that screenshot");
     expect(
       buildLoopSystemPrompt({
         ...base,
         specializedOutput: true,
-        availableToolIds: ["browser.screenshot"],
+        availableToolIds: ["mcp.builtin-synax-browser.screenshot"],
       }),
     ).not.toContain("### Screenshot evidence");
     expect(
       buildLoopSystemPrompt({
         ...base,
         specializedOutput: true,
-        availableToolIds: ["browser.screenshot"],
+        availableToolIds: ["mcp.builtin-synax-browser.screenshot"],
       }),
     ).not.toContain("## Result presentation");
   });
@@ -363,8 +363,8 @@ describe("layered prompt composition", () => {
         "closeout.report",
         "context.read",
         "memory.read",
-        "browser.navigate",
-        "browser.screenshot",
+        "mcp.builtin-synax-browser.navigate",
+        "mcp.builtin-synax-browser.screenshot",
         "verification.run",
       ],
     });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { layoutCommitGraph } from "./model";
 
-const commit = (oid: string, parents: string[]) => ({ oid, parents, subject: oid, author: "Mint", date: "2026-10-22", refs: [] });
+const commit = (oid: string, parents: string[]) => ({ oid, parents, subject: oid, author: "Developer", date: "2026-10-22", refs: [] });
 describe("conversation commit graph", () => {
   it("keeps two merge parents on distinct lanes until they reach their common ancestor", () => {
     const rows = layoutCommitGraph([

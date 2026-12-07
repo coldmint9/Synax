@@ -38,6 +38,7 @@ import {
   restoreDraftMedia,
   useMediaDraft,
 } from "../media/useMediaDraft";
+import { useShellStore } from "../../shared/state/shellStore";
 import { useQueuedInputDraftStore } from "./state/queuedInputDraftStore";
 import {
   clearDraftComposer,
@@ -175,6 +176,7 @@ export function SessionComposer({
   const zh = locale === "zh";
   const navigate = useNavigate();
   const sessionId = session?.id;
+  const busySendStrategy = useShellStore(state => state.preferences.busySendStrategy);
   const viewKey = composerDraftScope(
     projectId,
     sessionId ?? `draft:${projectId}`,
@@ -217,6 +219,7 @@ export function SessionComposer({
   const [submitting, setSubmitting, readSubmitting] =
     sessionComposerSubmitting.useDraft(viewKey, () => false);
   const submitLock = useRef<object | null>(null);
+  const submitVersion = useRef(0);
   const viewScope = useRef({ key: viewResetKey });
   const [starting, setStarting] = useState<{ scope: { key: string }; message: StartingMessage } | null>(null);
   const startingMessage = !session && starting?.scope === viewScope.current && starting.scope.key === viewResetKey
@@ -260,6 +263,7 @@ export function SessionComposer({
       ? (s.inputQueues[sessionId] ?? EMPTY_INPUT_QUEUE)
       : EMPTY_INPUT_QUEUE,
   );
+  const pendingQueueItems = useAgentSessionStore(s => sessionId ? s.pendingQueueItems?.[sessionId] : undefined);
   const submitSessionDraft = useAgentSessionStore((s) => s.submitSessionDraft);
   const defaultCancel = useAgentSessionStore((s) => s.cancelSessionRun);
   const defaultResume = useAgentSessionStore((s) => s.resumeSession);
@@ -507,9 +511,10 @@ export function SessionComposer({
     )
       return;
     const submittedScope = viewScope.current;
+    const submittedVersion = submitVersion.current;
     if (submittedScope.key !== viewResetKey) return;
     const isCurrent = () =>
-      mounted.current && viewScope.current === submittedScope;
+      mounted.current && viewScope.current === submittedScope && submitVersion.current === submittedVersion;
     
     const submittedWhileFocused = document.hasFocus();
     
@@ -551,6 +556,7 @@ export function SessionComposer({
       const uploaded = media.hasPendingUploads()
         ? await media.waitForUploads(sentDraft.media)
         : media.submitPayload(sentDraft.media);
+      if (submitVersion.current !== submittedVersion) return;
       const attachedSkillIds = pendingQuickAction?.skillIds ?? [];
       const activeSkillIds = launch?.skillIds ?? [...new Set([...skillIds, ...attachedSkillIds])];
       
@@ -598,9 +604,10 @@ export function SessionComposer({
         if (isCurrent()) rememberCreatedDraft(null);
       } else {
         await submitOrEnqueueSessionInput(session.id, body);
-        markSubmitted(session.id);
+        if (submitVersion.current === submittedVersion) markSubmitted(session.id);
       }
     } catch (error) {
+      if (submitVersion.current !== submittedVersion) return;
       const message = error instanceof Error ? error.message : String(error);
       if (openedSessionId) {
         const openedScope = composerDraftScope(projectId, openedSessionId);
@@ -613,7 +620,9 @@ export function SessionComposer({
       } else if (!isDraft || isCurrent()) {
         setError(message);
         
-        if (!readContent().trim()) setContent(sentDraft.content);
+        const newDraft = readContent();
+        if (!newDraft.trim()) setContent(sentDraft.content);
+        else if (!isDraft && sentDraft.content) setContent(sentDraft.content + "\n\n" + newDraft);
         if (!readReferences().length) setReferences(sentDraft.references);
         if (!readSkillIds().length) setSkillIds(sentDraft.skillIds);
         setPendingQuickAction(sentDraft.quickAction);
@@ -625,13 +634,15 @@ export function SessionComposer({
           message: `${zh ? "后台会话提交失败" : "Background session submission failed"}: ${message}`,
         });
     } finally {
-      if (openedSessionId) {
-        sessionComposerSubmitting.update(composerDraftScope(projectId, openedSessionId), () => false);
-      } else {
-        if (isDraft && mounted.current) setStarting(current => current?.scope === submittedScope ? null : current);
-        setSubmitting(false);
+      if (submitVersion.current === submittedVersion) {
+        if (openedSessionId) {
+          sessionComposerSubmitting.update(composerDraftScope(projectId, openedSessionId), () => false);
+        } else {
+          if (isDraft && mounted.current) setStarting(current => current?.scope === submittedScope ? null : current);
+          setSubmitting(false);
+        }
+        if (submitLock.current === submittedScope) submitLock.current = null;
       }
-      if (submitLock.current === submittedScope) submitLock.current = null;
     }
   }, [
     capability,
@@ -715,7 +726,7 @@ export function SessionComposer({
       isGenerating ||
       submitting ||
       !session ||
-      !["completed", "failed", "cancelled", "interrupted", "paused"].includes(
+      !["completed", "failed", "cancelled", "interrupted"].includes(
         session.status,
       ),
     disabled:
@@ -995,10 +1006,16 @@ export function SessionComposer({
   };
 
   const handleStop = useCallback(() => {
-    if (session) void cancelSessionRun(session.id).catch((error: unknown) => {
-      setError(error instanceof Error ? error.message : String(error));
+    if (!session) return;
+    const stoppedVersion = ++submitVersion.current;
+    submitLock.current = null;
+    setSubmitting(false);
+    setStarting(null);
+    void cancelSessionRun(session.id).catch((error: unknown) => {
+      if (submitVersion.current === stoppedVersion && !submitLock.current)
+        setError(error instanceof Error ? error.message : String(error));
     });
-  }, [cancelSessionRun, session, setError]);
+  }, [cancelSessionRun, session, setError, setSubmitting]);
 
   
   const isResumable = isSessionResumable(session) && !compacting;
@@ -1246,6 +1263,8 @@ export function SessionComposer({
         (isGenerating && !queueWhileGenerating)
       }
       submitting={submitting}
+      editWhileSubmitting={submitting && queueWhileGenerating && !editingQueue && !changingMode}
+      steerWhileGenerating={busySendStrategy === "steer" && Boolean(session?.activeRunId) && !skillIds.length && !references.some(ref => ref.kind !== "file") && !pendingQuickAction?.skillIds?.length}
       queueWhileGenerating={
         queueWhileGenerating && !submitting && !editingQueue && !changingMode
       }
@@ -1323,6 +1342,7 @@ export function SessionComposer({
         <InputQueueStrip
           key={`input-queue-${sessionId}`}
           items={queuedInputs}
+          pendingItems={pendingQueueItems}
           onEdit={editQueuedInput}
           editDisabledReason={
             submitting || editingQueue || changingMode

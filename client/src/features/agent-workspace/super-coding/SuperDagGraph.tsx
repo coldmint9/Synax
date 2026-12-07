@@ -19,7 +19,6 @@ const STATUS_CLASS: Record<SuperNode["status"], string> = {
   running: "border-success/60 bg-success/10",
   waiting_input: "border-warning/60 bg-warning/10",
   waiting_permission: "border-warning/60 bg-warning/10",
-  paused: "border-dashed border-border bg-card",
   completed: "border-success/35 bg-card",
   failed: "border-danger/50 bg-danger/10",
   cancelled: "border-dashed border-border bg-muted/40 text-muted-foreground",

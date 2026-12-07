@@ -64,6 +64,9 @@ function inheritParentHints(parent: AgentSession, child: AgentSession): void {
   );
 }
 
+/** Most children one session may run at once. */
+const MAX_CONCURRENT_SUBAGENTS = 3;
+
 export async function createConfiguredSubagent(
   input: ToolExecutionInput,
   raw: DelegateArgs,
@@ -87,7 +90,8 @@ export async function createConfiguredSubagent(
   const admitted = agentRuntimeStore.getSession(parent.id);
   const active = admitted.childSessionIds.map(id => agentRuntimeStore.tryGetSession(id))
     .filter(child => child && subagentHoldsSlot(child));
-  if (active.length >= 5) throw new AgentValidationError("Maximum concurrent subagents (5) reached. Wait for a child to finish.");
+  if (active.length >= MAX_CONCURRENT_SUBAGENTS)
+    throw new AgentValidationError(`Maximum concurrent subagents (${MAX_CONCURRENT_SUBAGENTS}) reached. Wait for a child to finish.`);
   if (args.contentParts) {
     validateAssets(args.contentParts, admitted.projectId);
     for (const part of args.contentParts)
@@ -185,7 +189,7 @@ export async function delegateSubagent(input: ToolExecutionInput): Promise<ToolE
 export const subagentDelegateTool: RegisteredTool = {
   id: "subagent.delegate", label: "Delegate to Subagent",
   description: "Delegate a focused task to a general-purpose subagent. Automatically configure its profile or use a user-selected templateId. The tool starts the child and waits for its result before the parent continues. Several delegate calls in one step run in parallel. If the parent's turn stops first, the child keeps running independently.",
-  progressiveDetails: "Configure the profile: description, instructions, capabilities, access, writeScope, skills, model and thinkingMode as needed. Omitted fields inherit the parent. profile.model takes an exact configured ref listed below; omit it to use the configured model pool, which falls back to the parent's model when no pool is configured. profile.thinkingMode is reasoning effort, never a model. Delegate automatically within current authorization; never ask the user to configure a role or approve an already-authorized delegation. Explicit parent restrictions still apply. Assign non-overlapping file ownership, preserve other agents' edits, and use subagent.lifecycle start for background work. Up to 5 active children; children cannot delegate.",
+  progressiveDetails: "Configure the profile: description, instructions, capabilities, access, writeScope, skills, model and thinkingMode as needed. Omitted fields inherit the parent. profile.model takes an exact configured ref listed below; omit it to use the configured model pool, which falls back to the parent's model when no pool is configured. profile.thinkingMode is reasoning effort, never a model. Delegate automatically within current authorization; never ask the user to configure a role or approve an already-authorized delegation. Explicit parent restrictions still apply. Assign non-overlapping file ownership, preserve other agents' edits, and use subagent.lifecycle start for background work. Up to 3 active children; children cannot delegate.",
   category: "task", internalGate: "task", mutability: "task", resumeBehavior: "auto",
   inputSchema: delegateArgsSchema,
   execute: delegateSubagent,

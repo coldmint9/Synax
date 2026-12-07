@@ -41,7 +41,6 @@ describe("activeSubagents", () => {
       child("failed", "failed"),
       child("cancelled", "cancelled"),
       child("interrupted", "interrupted"),
-      child("paused", "paused"),
     ];
 
     expect(activeSubagents(children)).toEqual([]);

@@ -67,7 +67,7 @@ describe("buildSessionContinuationPrompt", () => {
         call({ id: "call-2", status: "completed" }),
       ]),
       "session-1",
-      "paused",
+      "interrupted",
     );
     expect(prompt.startsWith("Session was interrupted.")).toBe(true);
     expect(prompt).toContain("- file.write(src/app.ts)");
@@ -86,7 +86,7 @@ describe("buildSessionContinuationPrompt", () => {
   });
 
   it("falls back to the original task when the session has no run yet", () => {
-    expect(buildSessionContinuationPrompt(source([]), "session-1", "paused")).toBe(
+    expect(buildSessionContinuationPrompt(source([]), "session-1", "interrupted")).toBe(
       "Session was interrupted. Continue working on the original task using tools.",
     );
   });

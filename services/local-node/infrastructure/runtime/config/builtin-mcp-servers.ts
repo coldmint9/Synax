@@ -1,6 +1,9 @@
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
+import { BROWSER_MCP_ID, BROWSER_TOOLS } from '../../../../mcp/browser/browser-manifest.js'
 import terminalUseManifest from '../../../../../electron/resources/mcp/terminal-use/manifest.json' with { type: 'json' }
 import { runtimeAsset } from '../runtime-paths.js'
+import { wireToolDescription } from '../../../modules/agent-runtime/wire-description.js'
 import os from 'node:os'
 import path from 'node:path'
 import type { McpServerConfig } from './config-types.js'
@@ -24,7 +27,6 @@ import { builtinPrefetchState } from './builtin-mcp-prefetch-state.js'
 
 
 
-export const ALIBABA_SLS_MCP_ID = 'builtin-alibabacloud-sls'
 export const SERENA_MCP_ID = 'builtin-serena'
 export const TERMINAL_USE_MCP_ID = 'builtin-synax-terminal-use'
 
@@ -32,7 +34,6 @@ export const TERMINAL_USE_MCP_ID = 'builtin-synax-terminal-use'
 export const MCP_RESOURCES_ENV = 'SYNAX_MCP_RESOURCES'
 
 const TERMINAL_USE_SCRIPT = ['terminal-use', 'server.mjs']
-const ALIBABA_SLS_PACKAGE = 'alibabacloud-sls-mcp-proxy==0.3.5'
 export const SERENA_MCP_PACKAGE = 'serena-agent==2.1.0'
 
 export interface BuiltinMcpOptions {
@@ -224,33 +225,21 @@ function internalHostServer(
   }
 }
 
-function alibabaSls(options: BuiltinMcpOptions): ReturnType<BuiltinMcpDefinition['resolve']> {
-  const env = options.env ?? process.env
+function browser(options: BuiltinMcpOptions): ReturnType<BuiltinMcpDefinition['resolve']> {
   const base: McpServerConfig = {
-    id: ALIBABA_SLS_MCP_ID,
-    name: 'alibabacloud-sls',
-    description: 'Aliyun SLS log search through the local `default` profile',
-    command: '',
-    builtin: true,
-    enabled: true,
-    startupTimeoutMs: 60_000,
-    callTimeoutMs: 90_000,
+    id: BROWSER_MCP_ID, name: 'browser', description: 'Browser preview and testing with a session-scoped Chromium',
+    command: '', builtin: true, enabled: true, enabledIntent: true,
+    startupTimeoutMs: 20_000, callTimeoutMs: 150_000,
   }
-  const uv = resolveUvLaunch(options)
-  if (!uv) return unavailable(base, 'Install uv (uvx) to enable the Aliyun SLS server.')
-  return {
-    config: {
-      ...base,
-      command: uv.command,
-      args: [
-        ...uv.prefixArgs,
-        ALIBABA_SLS_PACKAGE,
-        '--profile',
-        env.SYNAX_SLS_PROFILE?.trim() || 'default',
-      ],
-    },
-    available: true,
+  const entry = runtimeAsset(import.meta.url, '../../../../mcp/browser/server.ts', 'workers/browser-mcp.cjs')
+  if (!isFile(entry)) return unavailable(base, 'The bundled browser MCP server is missing.')
+  const args = import.meta.url ? ['--import', createRequire(import.meta.url).resolve('tsx'), entry] : [entry]
+  const source = options.env ?? process.env
+  const env: Record<string, string> = { ELECTRON_RUN_AS_NODE: '1', SYNAX_MCP_SESSION_ID: '' }
+  for (const key of ['SYNAX_BROWSER_PATH', 'SYNAX_BROWSER_HEADLESS', 'PLAYWRIGHT_BROWSERS_PATH'] as const) {
+    if (source[key] !== undefined) env[key] = source[key]
   }
+  return { config: { ...base, command: process.execPath, args, env }, available: true }
 }
 
 function serena(options: BuiltinMcpOptions): ReturnType<BuiltinMcpDefinition['resolve']> {
@@ -356,6 +345,12 @@ const BUILTIN_MCP_MANIFESTS: Readonly<Record<string, ShippedMcpManifest>> = {
       { name: 'onboarding', summary: 'Draft the first project memory set for a new repository.' },
     ],
   },
+  [BROWSER_MCP_ID]: {
+    revision: 1,
+    tools: BROWSER_TOOLS.map(({ name, description, annotations }) => ({
+      name, summary: wireToolDescription(description).slice(0, 100) || name, ...(annotations?.readOnlyHint ? { readOnly: true } : {}),
+    })),
+  },
   [TERMINAL_USE_MCP_ID]: {
     revision: terminalUseManifest.revision,
     tools: terminalUseManifest.tools.map(({ name, summary, readOnly }) => ({
@@ -380,8 +375,8 @@ const BUILTIN_MCP_DEFINITIONS: readonly BuiltinMcpDefinition[] = [
     useWhen: 'Code in this workspace: where a symbol is defined or implemented, who calls it, call chains, impact of a change, rename, diagnostics, symbol-level edits',
   },
   {
-    id: ALIBABA_SLS_MCP_ID, name: 'alibabacloud-sls', description: 'Aliyun SLS logs', resolve: alibabaSls,
-    useWhen: 'Online logs and alerts: query a Logstore, error trends, alert rules and alert history',
+    id: BROWSER_MCP_ID, name: 'browser', description: 'Browser preview and testing with a session-scoped Chromium', resolve: browser,
+    useWhen: 'Open and test web pages or a local preview, inspect accessibility, console or network logs, and capture screenshots',
   },
   internalHostServer(TERMINAL_USE_MCP_ID, 'terminal-use', '可视化终端：SSH 远程长会话与本地/容器交互式终端',
     {
@@ -394,6 +389,12 @@ const BUILTIN_MCP_DEFINITIONS: readonly BuiltinMcpDefinition[] = [
 export const BUILTIN_MCP_SERVER_IDS: ReadonlySet<string> = new Set(
   BUILTIN_MCP_DEFINITIONS.map((definition) => definition.id),
 )
+
+function isRemovedBuiltinMcpServer(server: McpServerConfig): boolean {
+  return !isBuiltinMcpServerId(server.id) &&
+    (server.builtin === true ||
+      (server.id.startsWith('builtin-') && !server.command && !server.url))
+}
 
 
 export function builtinMcpRoutingHints(): ReadonlyArray<{ id: string; name: string; useWhen: string }> {
@@ -459,8 +460,7 @@ export function mergeBuiltinMcpServers(
     ...merged,
     ...servers.filter(
       (server) =>
-        !BUILTIN_MCP_SERVER_IDS.has(server.id) &&
-        !(server.id.startsWith('builtin-') && !server.command),
+        !isBuiltinMcpServerId(server.id) && !isRemovedBuiltinMcpServer(server),
     ),
   ]
 }
@@ -472,7 +472,8 @@ export function persistBuiltinMcpState(
   const builtinIndexes = new Map<string, number>()
   const persisted: McpServerConfig[] = []
   for (const server of servers) {
-    if (!(server.builtin || BUILTIN_MCP_SERVER_IDS.has(server.id))) {
+    if (isRemovedBuiltinMcpServer(server)) continue
+    if (!isBuiltinMcpServerId(server.id)) {
       if (server.enabledIntent === undefined) {
         persisted.push(server)
         continue

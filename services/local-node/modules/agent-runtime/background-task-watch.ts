@@ -63,7 +63,7 @@ export function watchCanWake(
   const plan = watchPlan(session);
   const goal = session.sessionMetadata?.goal as { status?: string } | undefined;
   const recovered =
-    session.status === "paused" &&
+    session.status === "interrupted" &&
     run?.status === "interrupted" &&
     Boolean(run.metadata.recovery);
   return (

@@ -252,8 +252,7 @@
 
 .super-flow-cell[data-state="waiting"],
 .super-flow-cell[data-state="waiting_input"],
-.super-flow-cell[data-state="waiting_permission"],
-.super-flow-cell[data-state="paused"] {
+.super-flow-cell[data-state="waiting_permission"] {
   background: var(--flow-cell-2);
 }
 

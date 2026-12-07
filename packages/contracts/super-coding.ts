@@ -69,7 +69,6 @@ export type SuperNodeStatus =
   | "running"
   | "waiting_input"
   | "waiting_permission"
-  | "paused"
   | "completed"
   | "failed"
   | "cancelled"
@@ -347,11 +346,10 @@ export function isSuperNodeActive(status: SuperNodeStatus): boolean {
 
 export function isSuperNodeWaiting(
   status: string,
-): status is "waiting_input" | "waiting_permission" | "paused" {
+): status is "waiting_input" | "waiting_permission" {
   return (
     status === "waiting_input" ||
-    status === "waiting_permission" ||
-    status === "paused"
+    status === "waiting_permission"
   );
 }
 
@@ -536,6 +534,17 @@ export function allocateSuperRunId(
   }
 }
 
+/** Retired paused nodes are stopped work, including graphs saved before the migration. */
+function normalizeStoredGraph(graph: SuperGraph): SuperGraph {
+  if (!graph.nodes.some((node) => String(node.status) === "paused")) return graph;
+  return {
+    ...graph,
+    nodes: graph.nodes.map((node) => String(node.status) === "paused"
+      ? { ...node, status: "cancelled" }
+      : node),
+  };
+}
+
 
 
 
@@ -550,7 +559,7 @@ export function workspaceFromMetadata(
     return {
       sessionId: stored.sessionId || sessionId,
       rev: stored.rev ?? 0,
-      runs: stored.runs,
+      runs: stored.runs.map(normalizeStoredGraph),
       updatedAt: stored.updatedAt || now,
     };
   }
@@ -559,7 +568,7 @@ export function workspaceFromMetadata(
     return {
       sessionId,
       rev: graph.rev ?? 0,
-      runs: [graph],
+      runs: [normalizeStoredGraph(graph)],
       updatedAt: graph.updatedAt || now,
     };
   }

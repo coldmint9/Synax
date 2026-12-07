@@ -3,6 +3,7 @@ import * as z from "zod/v4";
 import { assertLlmProviderConfigured } from "../../../infrastructure/llm-runtime/provider-check.js";
 import { resolveSessionBackend, validateBackendTurnInput } from "../../../modules/agent-runtime/backends/backend-binding.js";
 import { agentSessionRuntime, enqueueInputRequestSchema, streamTurnRequestSchema } from "../../../modules/agent-runtime/index.js";
+import { guideActiveRun } from "../../../modules/agent-runtime/run-guidance.js";
 import { inputQueueRuntime } from "../../../modules/agent-runtime/input-queue-runtime.js";
 import { validateInputMedia } from "../../../modules/agent-runtime/media-capabilities.js";
 import { runCoordinator } from "../../../modules/agent-runtime/run-coordinator.js";
@@ -53,12 +54,19 @@ runtimeRoute(routes, "GET", "/sessions/:sessionId/input-queue", async (c) => {
     projectionRevision: queue.revision,
   });
 });
-runtimeBodyRoute(routes, "POST", "/sessions/:sessionId/input-queue", enqueueInputRequestSchema, async (c, data) => {
-  await validateInputMedia(c.req.param("sessionId"), data);
+const composerInputSchema = enqueueInputRequestSchema.extend({
+  requestId: z.uuid().optional(),
+  steerRunId: z.string().min(1).max(256).optional(),
+});
+runtimeBodyRoute(routes, "POST", "/sessions/:sessionId/input-queue", composerInputSchema, async (c, data) => {
   const sessionId = c.req.param("sessionId");
-  await inputQueueRuntime.enqueue(sessionId, data);
-  await runCoordinator.dispatchQueuedInput(sessionId);
-  const queue = await inputQueueRuntime.snapshot(sessionId);
+  const { requestId, steerRunId, ...input } = data;
+  if (steerRunId && requestId && await guideActiveRun(sessionId, steerRunId, requestId, input)) {
+    return c.json({ guided: true });
+  }
+  await validateInputMedia(sessionId, input);
+  const queue = await inputQueueRuntime.enqueueState(sessionId, input, requestId);
+  void runCoordinator.dispatchChangedQueue(sessionId);
   return c.json({
     items: queue.items,
     forceInjectItemId: queue.forceInjectItemId,
@@ -123,6 +131,7 @@ runtimeRoute(routes, "POST", "/sessions/:sessionId/input-queue/:itemId/force", a
   return c.json({
     items: queue.items,
     forceInjectItemId: queue.forceInjectItemId,
+    projectionRevision: queue.revision,
   });
 });
 

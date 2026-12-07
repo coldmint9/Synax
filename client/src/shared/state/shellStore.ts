@@ -55,6 +55,7 @@ export interface ShellPreferences {
   sessionFoldWorkRuns: boolean;
   
   sessionShowThinking: boolean;
+  busySendStrategy: "queue" | "steer";
   sessionListDisplayMode: "title" | "preview";
   
   sessionListClusterByIntent: boolean;
@@ -92,6 +93,7 @@ interface ShellState {
   setUserMessageFontWeight: (fontWeight: number) => void;
   setSessionFoldWorkRuns: (value: boolean) => void;
   setSessionShowThinking: (value: boolean) => void;
+  setBusySendStrategy: (value: ShellPreferences["busySendStrategy"]) => void;
   setSessionListDisplayMode: (
     value: ShellPreferences["sessionListDisplayMode"],
   ) => void;
@@ -166,6 +168,7 @@ export const useShellStore = create<ShellState>((set, get) => ({
     userMessageFontWeight: DEFAULT_USER_MESSAGE_FONT_WEIGHT,
     sessionFoldWorkRuns: true,
     sessionShowThinking: true,
+    busySendStrategy: "queue",
     sessionListDisplayMode: "preview",
     sessionListClusterByIntent: false,
   },
@@ -237,6 +240,10 @@ export const useShellStore = create<ShellState>((set, get) => ({
     set((state) => ({
       preferences: { ...state.preferences, sessionFoldWorkRuns: value },
     }));
+    persistShellPreferences();
+  },
+  setBusySendStrategy: (busySendStrategy) => {
+    set(state => ({ preferences: { ...state.preferences, busySendStrategy } }));
     persistShellPreferences();
   },
   setSessionShowThinking: (value) => {
@@ -429,6 +436,8 @@ export function hydrateShellPreferences() {
     }
     if (typeof parsed.sessionFoldWorkRuns === "boolean")
       patch.sessionFoldWorkRuns = parsed.sessionFoldWorkRuns;
+    if (parsed.busySendStrategy === "queue" || parsed.busySendStrategy === "steer")
+      patch.busySendStrategy = parsed.busySendStrategy;
     if (typeof parsed.sessionShowThinking === "boolean")
       patch.sessionShowThinking = parsed.sessionShowThinking;
     if (typeof parsed.sessionListClusterByIntent === "boolean")

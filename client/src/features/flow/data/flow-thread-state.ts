@@ -18,7 +18,7 @@ import type { FlowThread, FlowThreadStatus } from "./flow-types";
 
 
 
-export type FlowDisplayState = "run" | "queued" | "wait" | "blocked" | "paused" | "stopped" | "done";
+export type FlowDisplayState = "run" | "queued" | "wait" | "blocked" | "stopped" | "done";
 
 
 export type FlowThreadBucket = "need" | "run" | "done";
@@ -53,7 +53,6 @@ const STATES: Record<FlowThreadStatus, FlowThreadState> = {
   queued: row("queued", "queued", "run"),
   waiting: row("waiting", "wait", "need"),
   blocked: row("blocked", "blocked", "need"),
-  paused: row("paused", "paused", "run"),
   completed: row("completed", "done", "done"),
   failed: row("failed", "stopped", "done"),
   stopped: row("stopped", "stopped", "done"),

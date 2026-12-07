@@ -392,6 +392,11 @@ export type QueuedMoveTarget =
   | { direction: "up" | "down" }
   | { toIndex: number };
 
+export interface InputQueueSnapshot {
+  items: QueuedInput[];
+  projectionRevision?: number;
+}
+
 export interface QueuedInput {
   contentParts?: RuntimeContentPart[];
   references?: TurnReference[];
@@ -1591,13 +1596,15 @@ export const agentRuntimeApi = {
   ) => submitAndObserveRun(sessionId, body, onChunk, "turn"),
 
   listInputQueue: (sessionId: string) =>
-    apiRequest<{ items: QueuedInput[] }>(
+    apiRequest<InputQueueSnapshot>(
       `${BASE}/sessions/${encodeURIComponent(sessionId)}/input-queue`,
     ),
 
   enqueueInput: (
     sessionId: string,
     body: {
+      requestId?: string;
+      steerRunId?: string;
       contentParts?: RuntimeContentPart[];
       message: string;
       model?: string | null;
@@ -1605,13 +1612,13 @@ export const agentRuntimeApi = {
       references?: TurnReference[];
     },
   ) =>
-    apiRequest<{ items: QueuedInput[] }>(
+    apiRequest<InputQueueSnapshot | { guided: true }>(
       `${BASE}/sessions/${encodeURIComponent(sessionId)}/input-queue`,
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Idempotency-Key": crypto.randomUUID(),
+          "Idempotency-Key": body.requestId ?? crypto.randomUUID(),
         },
         body: JSON.stringify(body),
       },
@@ -1638,7 +1645,7 @@ export const agentRuntimeApi = {
     ),
 
   forceQueuedInput: (sessionId: string, itemId: string) =>
-    apiRequest<{ items: QueuedInput[]; forceInjectItemId: string }>(
+    apiRequest<InputQueueSnapshot & { forceInjectItemId: string | null }>(
       `${BASE}/sessions/${encodeURIComponent(sessionId)}/input-queue/${encodeURIComponent(itemId)}/force`,
       { method: "POST" },
     ),

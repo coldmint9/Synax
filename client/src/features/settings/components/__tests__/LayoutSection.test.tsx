@@ -6,7 +6,11 @@ import {
 } from "../../../../shared/state/shellStore";
 
 vi.mock("../SettingsSelect", () => ({
-  SettingsSelect: () => <div data-testid="settings-select" />,
+  SettingsSelect: (props: { "aria-label": string; selectedKey: string; options: { key: string; label: string }[]; onSelectionChange: (key: string) => void }) => (
+    <select aria-label={props["aria-label"]} value={props.selectedKey} onChange={event => props.onSelectionChange(event.target.value)}>
+      {props.options.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}
+    </select>
+  ),
 }));
 
 const { LayoutSection } = await import("../LayoutSection");
@@ -19,6 +23,7 @@ describe("LayoutSection", () => {
         ...state.preferences,
         locale: "en",
         sessionShowThinking: true,
+        busySendStrategy: "queue",
         sessionFoldWorkRuns: true,
         userMessageFontWeight: 450,
       },
@@ -32,6 +37,18 @@ describe("LayoutSection", () => {
       preferences: { ...state.preferences, sessionShowThinking: true },
     }));
     localStorage.clear();
+  });
+
+  it("keeps queuing by default and restores next-step guidance after reload", () => {
+    render(<LayoutSection />);
+    const select = screen.getByRole("combobox", { name: "Messages sent during a run" });
+    expect(select).toHaveValue("queue");
+    fireEvent.change(select, { target: { value: "steer" } });
+    act(() => {
+      useShellStore.setState(state => ({ preferences: { ...state.preferences, busySendStrategy: "queue" } }));
+      hydrateShellPreferences();
+    });
+    expect(select).toHaveValue("steer");
   });
 
   it("moves the work-log fold preference into settings", () => {

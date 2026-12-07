@@ -1,3 +1,5 @@
+import { browserToolId } from "../../../mcp/browser/browser-manifest.js";
+import { MCP_INVOKE_TOOL_ID } from "../../../tool-host/providers/mcp/mcp-names.js";
 
 
 
@@ -526,8 +528,13 @@ function registeredRunner(source: ToolExecuteStepSource): ToolExecuteRunner {
       });
     }
     const result: ToolExecutionResult = await target.execute(execution);
-    const attachmentRead = target.id === "media.read" || target.id === "office.extract";
-    const toolResult = attachmentRead && result.contentParts?.length
+    const screenshotId = browserToolId("screenshot");
+    const invokedScreenshot = target.id === MCP_INVOKE_TOOL_ID &&
+      typeof input === "object" && input !== null && "toolId" in input &&
+      typeof input.toolId === "string" && input.toolId.trim() === screenshotId;
+    const returnsMedia = target.id === "media.read" || target.id === "office.extract" ||
+      target.id === screenshotId || invokedScreenshot;
+    const toolResult = returnsMedia && result.contentParts?.length
       ? await attachmentReadResult(
           result,
           context.sessionId,

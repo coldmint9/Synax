@@ -111,7 +111,6 @@ import {
   taskGetTool,
   taskListTool,
 } from "./tools/task-tools.js";
-import { browserTools } from "./tools/browser/browser-tools.js";
 import { designTools } from "./design-tools.js";
 import { worktreeTools } from './tools/worktree.js';
 import { directFlowPostTool, flowAgentTools } from './tools/flow-tools.js';
@@ -186,7 +185,6 @@ export class ToolRegistry {
       taskUpdateTool,
       taskGetTool,
       taskListTool,
-      ...browserTools,
       INVALID_TOOL,
     ].forEach((tool) => this.register(tool));
     if (resolvePythonRuntime()) {

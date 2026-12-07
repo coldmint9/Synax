@@ -30,7 +30,7 @@ const fixture = (served: () => number) => createAnthropic({
 beforeEach(() => { calls.length = 0; });
 
 describe("a refused turn", () => {
-  it("is replayed once instead of failing the session", async () => {
+  it("is replayed instead of failing the session", async () => {
     let served = 0;
     selection.config.baseUrl = (await fixture(() => ++served).request()).baseUrl;
     const stream = await executePipeline(
@@ -63,9 +63,11 @@ describe("a refused turn", () => {
       failure = error;
     }
 
-    
-    expect(calls).toHaveLength(2);
+    // Three replays over exponential backoff (2 s, 4 s, 8 s), then the verdict
+    // stands: asking a fourth time would only earn the same answer.
+    expect(calls).toHaveLength(4);
     expect(String(failure)).toContain("The model refused to complete the request");
-    expect(events.filter(event => event.type === "retry_status")).not.toHaveLength(0);
-  }, 30_000);
+    expect(String(failure)).toContain("已重试 3 次");
+    expect(events.filter(event => event.type === "retry_status" && event.retry.phase === "waiting")).toHaveLength(3);
+  }, 45_000);
 });

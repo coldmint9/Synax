@@ -17,7 +17,6 @@ import type { McpServerConfig } from "../local-node/infrastructure/runtime/confi
 import { toModelToolName } from "../local-node/modules/agent-runtime/loop-ai-tools.js";
 import { ToolCatalog } from "./manifest.js";
 import { SessionRegistry } from "./session-registry.js";
-import { createBrowserProvider } from "./providers/browser/index.js";
 import { createCodeProvider } from "./providers/code/index.js";
 import { createWorkspaceProvider } from "./providers/workspace/index.js";
 import {
@@ -190,12 +189,10 @@ describe("model-safe alias admission", () => {
   it("admits the engine-derived names and dispatches every native id", async () => {
     const root = workspaceRoot();
     const workspace = recording(createWorkspaceProvider({ includePython: false }));
-    const browser = recording(createBrowserProvider());
     const code = recording(createCodeProvider());
     const mcp = mcpProvider([{ name: "echo", description: "Echo" }]);
     const catalog = new ToolCatalog([
       workspace.provider,
-      browser.provider,
       code.provider,
       mcp.provider,
     ]);
@@ -206,7 +203,6 @@ describe("model-safe alias admission", () => {
       toModelToolName("bash", true),
       toModelToolName("file.edit", true),
       toModelToolName("file.multi_edit", true),
-      toModelToolName("browser.click", true),
       toModelToolName("code.run", true),
       toModelToolName(mcpProviderToolName("fixture", "echo"), true),
     ];
@@ -215,7 +211,6 @@ describe("model-safe alias admission", () => {
       "bash",
       "file_edit",
       "file_multi_edit",
-      "browser_click",
       "code_run",
       "mcp_fixture_echo",
     ]);
@@ -233,9 +228,6 @@ describe("model-safe alias admission", () => {
     const manifest = catalog.manifest(SESSION);
     expect(manifest.map((entry) => entry.name)).toEqual(allowed);
     expect(
-      manifest.find((entry) => entry.name === "browser_click")?.mutability,
-    ).toBe("read");
-    expect(
       manifest.find((entry) => entry.name === "file_edit")?.mutability,
     ).toBe("write");
     expect(
@@ -247,7 +239,6 @@ describe("model-safe alias admission", () => {
       await execute(registry, alias, index);
     }
     expect(workspace.dispatched).toEqual(["file.read", "bash", "file.edit", "file.multi_edit"]);
-    expect(browser.dispatched).toEqual(["browser.click"]);
     expect(code.dispatched).toEqual(["code.run"]);
     
     expect(mcp.clients[0]?.calls.map((call) => call.name)).toEqual(["echo"]);
@@ -257,13 +248,13 @@ describe("model-safe alias admission", () => {
 
   it("recognises the model-safe alias of an underscored MCP tool", async () => {
     const root = workspaceRoot();
-    const mcp = mcpProvider([{ name: "search_code_knowledge" }]);
+    const mcp = mcpProvider([{ name: "find_workspace_symbol" }]);
     const catalog = new ToolCatalog([mcp.provider]);
     const registry = new SessionRegistry(catalog.sessionProviders(), catalog);
 
-    const native = mcpProviderToolName("fixture", "search_code_knowledge");
+    const native = mcpProviderToolName("fixture", "find_workspace_symbol");
     const alias = toModelToolName(native, true);
-    expect(alias).toBe("mcp_fixture_search_code_knowledge");
+    expect(alias).toBe("mcp_fixture_find_workspace_symbol");
 
     const ensured = await registry.ensure({
       sessionId: SESSION,
@@ -278,7 +269,7 @@ describe("model-safe alias admission", () => {
 
     await execute(registry, alias, 0);
     expect(mcp.clients[0]?.calls.map((call) => call.name)).toEqual([
-      "search_code_knowledge",
+      "find_workspace_symbol",
     ]);
     await registry.release({ sessionId: SESSION });
   });

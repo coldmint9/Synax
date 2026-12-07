@@ -194,9 +194,6 @@ where
                 continue;
             }
             let finish = finish.ok_or("provider continuation ended without a finish marker")?;
-            if finish["finishReason"] == "content-filter" {
-                Err("Provider response was stopped by a content filter")?;
-            }
             if !chain.is_empty() {
                 chain.push(assistant.clone());
                 let mut parts = assistant["content"].as_array().cloned().unwrap_or_default();

@@ -3,12 +3,12 @@ import { shellCommandDisplay } from "../shellCommandDisplay";
 
 describe("shell command rows", () => {
   it("drops the absolute directory step that opens a chained command", () => {
-    expect(shellCommandDisplay("cd /Users/mint/workspace/Synax && git status --porcelain"))
+    expect(shellCommandDisplay("cd /Users/developer/workspace/Synax && git status --porcelain"))
       .toBe("git status --porcelain");
   });
 
   it("drops quoted paths, home paths and repeated steps", () => {
-    expect(shellCommandDisplay('cd "/Users/mint/workspace/My Repo" && ls')).toBe("ls");
+    expect(shellCommandDisplay('cd "/Users/developer/workspace/My Repo" && ls')).toBe("ls");
     expect(shellCommandDisplay("cd /repo && cd ~/repo && pnpm test")).toBe("pnpm test");
   });
 

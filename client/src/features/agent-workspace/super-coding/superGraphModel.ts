@@ -36,7 +36,6 @@ export const NODE_STATUS_LABEL: Record<SuperNodeStatus, string> = {
   running: "运行",
   waiting_input: "等待输入",
   waiting_permission: "等待授权",
-  paused: "已暂停",
   completed: "已完成",
   failed: "失败",
   cancelled: "已取消",

@@ -236,44 +236,44 @@ runtimeRoute(routes, "POST", "/sessions/:sessionId/cancel", async (c) => {
           ["running", "queued", "stopping", "waiting_permission", "waiting_input"].includes(row.status)
       : true;
   })();
-  const stopTargets = () =>
-    sessionStopTargets(agentRuntimeStore.listSessionTree(id), id, scope);
+  const targetsAtStop = sessionStopTargets(agentRuntimeStore.listSessionTree(id), id, scope);
   const stopShutdown = async () => {
-
-
-    const tree = stopTargets();
     await Promise.all(
-      tree.map((session) => {
+      targetsAtStop.map((session) => {
         const isRoot = session.id === id && !session.parentSessionId;
         if (isRoot && scope && !rootWasActive) return;
         return runtimeSessionControl.stopSessionAuthoritative(
           session.id,
-
-          isRoot ? "paused" : "interrupted",
+          "interrupted",
           "User requested session stop.",
+          session.activeRunId,
         );
       }),
     );
-    for (const session of tree)
+    for (const session of targetsAtStop)
       invalidateSessionEnvironment(session.id);
     if (parentId) invalidateSessionEnvironment(parentId);
   };
   try {
 
-    await stopSessionEngineRuns({
-      sessionIds: stopTargets().map((session) => session.id),
+    const stoppedEngineRuns = await stopSessionEngineRuns({
+      sessionIds: targetsAtStop.map((session) => session.id),
       reason: "User requested session stop.",
       ...(control.runId
         ? { expected: { sessionId: id, runId: control.runId } }
         : {}),
     });
-    await runCoordinator.interrupt(
-      id,
-      "User requested session stop.",
-      stopShutdown,
-      control.runId,
-      scope,
-    );
+    if (stoppedEngineRuns.length) {
+      await stopShutdown();
+    } else {
+      await runCoordinator.interrupt(
+        id,
+        "User requested session stop.",
+        stopShutdown,
+        control.runId,
+        scope,
+      );
+    }
   } catch (error) {
 
     if (!isUnconfirmedStop(error)) throw error;

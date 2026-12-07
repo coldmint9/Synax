@@ -190,6 +190,7 @@ export const SESSION_PROTOCOL_VERSION = 1;
 export type SessionSubmitMode = "new" | "resume" | "continue";
 
 export interface SessionSubmitInput {
+  references?: import("../turn-reference-state.js").TurnReference[];
   message: string;
   
   contentParts?: unknown[];
@@ -923,6 +924,7 @@ export class RuntimeFacade {
     message: string;
     replaceKey?: string;
     wakeOnFinish?: boolean;
+    userInput?: SessionSubmitInput;
   }): Promise<boolean> {
     const { sessionId, requestId, ...payload } = input;
     const result = await this.sessionCommand<{ accepted: boolean }>({ sessionId, requestId }, "session_run_input", payload);
@@ -979,12 +981,13 @@ export class RuntimeFacade {
     requestId: string,
     patch: Record<string, unknown>,
     expectedMetadata?: { key: string; value: unknown },
+    expectedRunId?: string | null,
   ): Promise<unknown> {
     await this.controlCommand({
       sessionId,
       requestId,
       operation: "session_patch",
-      payload: { patch, ...(expectedMetadata ? { expectedMetadata } : {}) },
+      payload: { patch, ...(expectedMetadata ? { expectedMetadata } : {}), ...(expectedRunId !== undefined ? { expectedRunId } : {}) },
     });
     try {
       return (await this.uiSnapshotAuthoritative(sessionId)).session;
@@ -1010,8 +1013,9 @@ export class RuntimeFacade {
   }
   async stopSessionAuthoritative(
     sessionId: string,
-    status: "paused" | "interrupted" | "cancelled",
+    status: "interrupted" | "cancelled",
     reason: string,
+    expectedRunId?: string | null,
   ): Promise<void> {
     const now = new Date().toISOString();
     let run: AgentRun | null = null;
@@ -1019,6 +1023,8 @@ export class RuntimeFacade {
       const snapshot = await this.uiSnapshotAuthoritative(sessionId);
       const fence = await this.snapshotAuthoritative(sessionId);
       const current = snapshot.run as AgentRun | null;
+      if (expectedRunId !== undefined && (current?.id ?? null) !== expectedRunId) return;
+      expectedRunId = current?.id ?? null;
       if (current && fence.activeRunId === current.id) run = current;
     } catch (error) {
       
@@ -1043,25 +1049,31 @@ export class RuntimeFacade {
     }
     const stopped = agentRuntimeStore.tryGetSession(sessionId);
     const stoppedGoal = stopped ? goalStopPatch(stopped) : {};
-    await this.sessionPatch(
-      sessionId,
-      `stop-session:${sessionId}:${status}:${now}`,
-      {
-        status,
-        activeRunId: null,
-        pendingResumeToken: null,
-        blockedReason: null,
-        resultSummary: reason,
-        completedAt: status === "interrupted" ? now : null,
-        updatedAt: now,
-        sessionMetadata: {
-          manualStop: { at: now, reason },
-          runtimeControl: null,
-          
-          ...stoppedGoal,
+    try {
+      await this.sessionPatch(
+        sessionId,
+        `stop-session:${sessionId}:${status}:${now}`,
+        {
+          status,
+          activeRunId: null,
+          pendingResumeToken: null,
+          blockedReason: null,
+          resultSummary: reason,
+          completedAt: status === "interrupted" ? now : null,
+          updatedAt: now,
+          sessionMetadata: {
+            manualStop: { at: now, reason },
+            runtimeControl: null,
+
+            ...stoppedGoal,
+          },
         },
-      },
-    );
+        undefined,
+        expectedRunId,
+      );
+    } catch (error) {
+      if (!(error instanceof Error) || !error.message.includes("RUN_CHANGED:")) throw error;
+    }
     await agentRuntimeStore.hydrateSession(sessionId, true);
   }
   async historyCommand(input: {

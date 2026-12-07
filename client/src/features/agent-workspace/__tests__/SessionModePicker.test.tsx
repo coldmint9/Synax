@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { SessionModePicker } from "../SessionModePicker";
@@ -104,6 +104,23 @@ describe("compact session mode control", () => {
     expect(
       document.querySelector(".session-composer-keyboard-hints"),
     ).toBeNull();
+  });
+
+  it("labels direct guidance and keeps the next draft editable while receipt is pending", () => {
+    const onContentChange = vi.fn();
+    const onSubmit = vi.fn();
+    const view = render(<AgentComposer {...props} content="Check the database" isGenerating queueWhileGenerating
+      steerWhileGenerating onSubmit={onSubmit} />);
+    fireEvent.click(screen.getByRole("button", { name: "Guide the next step" }));
+    expect(onSubmit).toHaveBeenCalledOnce();
+    view.rerender(<AgentComposer {...props} isGenerating disabled submitting editWhileSubmitting
+      onContentChange={onContentChange} onSubmit={onSubmit} />);
+    const editor = screen.getByRole("textbox");
+    expect(editor).not.toHaveAttribute("readonly");
+    fireEvent.change(editor, { target: { value: "Next draft" } });
+    fireEvent.keyDown(editor, { key: "Enter" });
+    expect(onContentChange).toHaveBeenCalledWith("Next draft");
+    expect(onSubmit).toHaveBeenCalledOnce();
   });
 
   it("turns the stop action into a pulsing queue-send action only while new input is present", async () => {
@@ -318,6 +335,17 @@ describe("composer primary action surface", () => {
     expect(resume.closest(".glass-button-surface, .liquid-glass-surface")).toBeNull();
     await userEvent.click(resume);
     expect(onResume).toHaveBeenCalledOnce();
+  });
+
+  it("keeps stop immediately available while a submission is pending", async () => {
+    const onStop = vi.fn();
+    render(<AgentComposer {...props} isGenerating submitting onStop={onStop} />);
+    const stop = screen.getByRole("button", { name: "agentStop" });
+    expect(stop).toBeEnabled();
+    expect(stop).not.toHaveAttribute("aria-busy", "true");
+    expect(stop.querySelector(".lucide-square")).not.toBeNull();
+    await userEvent.click(stop);
+    expect(onStop).toHaveBeenCalledOnce();
   });
 
   it("keeps disabled send disabled with a single button", () => {

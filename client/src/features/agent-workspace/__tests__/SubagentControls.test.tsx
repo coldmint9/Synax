@@ -39,7 +39,7 @@ describe("SubagentControls", () => {
     expect(button.getAttribute("title")).toBe("Archive subagent");
     expect(button.querySelector("svg")).not.toBeNull();
   });
-  it("stops only the chosen subagent and keeps controls pending until the backend confirms", async () => {
+  it("stops the chosen subagent immediately before the backend confirms", async () => {
     let finish!: () => void;
     actions.cancelSessionRun.mockReturnValue(
       new Promise<void>((resolve) => {
@@ -49,12 +49,8 @@ describe("SubagentControls", () => {
     render(<MemoryRouter><SubagentControls {...props} /></MemoryRouter>);
     fireEvent.click(screen.getByRole("button", { name: "Stop subagent" }));
     expect(actions.cancelSessionRun).toHaveBeenCalledWith("child");
-    expect(
-      screen.getByRole("button", { name: "Stop subagent" }),
-    ).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Archive subagent" }),
-    ).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Stop subagent" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Archive subagent" })).toBeEnabled();
     await act(async () => finish());
     expect(screen.queryByRole("button", { name: "Stop subagent" })).toBeNull();
     expect(actions.fetchChildSessions).toHaveBeenCalledWith("parent");

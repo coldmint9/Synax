@@ -96,16 +96,16 @@ export type FlowControlWord = NonNullable<FlowRouteDecision["control"]>;
 
 
 
-export const FLOW_ACTIVE_STATUSES: ReadonlySet<FlowThreadStatus> = new Set(["running", "queued", "waiting", "blocked", "paused"]);
+export const FLOW_ACTIVE_STATUSES: ReadonlySet<FlowThreadStatus> = new Set(["running", "queued", "waiting", "blocked"]);
 
 
 const CONTINUE_STATUSES: ReadonlySet<FlowThreadStatus> = new Set([
-  "running", "queued", "waiting", "blocked", "paused", "stopped", "failed", "completed",
+  "running", "queued", "waiting", "blocked", "stopped", "failed", "completed",
 ]);
 const CONTROL_STATUSES: Record<FlowControlWord, ReadonlySet<FlowThreadStatus>> = {
   pause: new Set(["running", "queued", "waiting"]),
-  resume: new Set(["paused", "stopped"]),
-  stop: new Set(["running", "queued", "waiting", "paused", "blocked"]),
+  resume: new Set(["stopped"]),
+  stop: new Set(["running", "queued", "waiting", "blocked"]),
 };
 
 
@@ -117,7 +117,7 @@ export const FLOW_FOLLOW_UP_MAX_CHARS = 4;
 const RULE_CONFIDENCE = 0.5;
 
 export const FLOW_REPLY_MAX_CHARS = 500;
-const CONTROL_LABEL: Record<FlowControlWord, string> = { pause: "暂停", resume: "继续", stop: "停止" };
+const CONTROL_LABEL: Record<FlowControlWord, string> = { pause: "停止", resume: "继续", stop: "停止" };
 
 const CONTROL_WORDS: Record<string, FlowControlWord> = {
   "暂停": "pause", "先暂停": "pause", "pause": "pause",

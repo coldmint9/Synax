@@ -14,8 +14,8 @@ pub(crate) struct RequestTooLarge {
 
 
 
-
-
+/// the request: the retry loop replays it up to three times, and the text stays
+/// exactly the explanation the provider attached.
 #[derive(Debug, thiserror::Error)]
 #[error("{reason}")]
 pub(crate) struct ModelRefusal {

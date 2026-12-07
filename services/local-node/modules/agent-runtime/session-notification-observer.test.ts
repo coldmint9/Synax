@@ -92,36 +92,36 @@ it("notifies again when the same session settles a second run", async () => {
   );
 });
 
-it("stays silent when the reader paused the session by hand", async () => {
+it("stays silent when the reader stops the session", async () => {
   observer.configure({ desktop: true });
   mocks.summary.mockResolvedValue(
     session({
-      status: "paused",
+      status: "interrupted",
       completedAt: null,
       resultSummary: "User stopped run.",
       sessionMetadata: { manualStop: { at: "2026-10-27T00:00:00Z" } },
     }),
   );
-  changed({ status: "paused" });
+  changed({ status: "interrupted" });
   await settled();
   expect(mocks.post).not.toHaveBeenCalled();
 });
 
-it("still notifies a pause the runtime parked on its own", async () => {
+it("notifies when the runtime interrupts a session without a manual stop", async () => {
   observer.configure({ desktop: true });
   mocks.summary.mockResolvedValue(
     session({
-      status: "paused",
+      status: "interrupted",
       completedAt: null,
       resultSummary: "Goal blocked: missing credentials.",
       blockedReason: "Goal blocked: missing credentials.",
     }),
   );
-  changed({ status: "paused" });
+  changed({ status: "interrupted" });
   await settled();
   expect(mocks.post).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
-      payload: expect.objectContaining({ kind: "paused" }),
+      payload: expect.objectContaining({ kind: "interrupted" }),
     }),
   );
 });

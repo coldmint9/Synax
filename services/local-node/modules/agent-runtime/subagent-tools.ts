@@ -25,7 +25,6 @@ const lifecycleActions = [
   "inspect",
   "wait",
   "message",
-  "pause",
   "resume",
   "cancel",
   "terminate",
@@ -60,7 +59,7 @@ const lifecycleArgsSchema = z
       "message only, required there: new instruction for a stopped or completed child.",
     ),
     reason: z.string().trim().min(1).max(4_000).optional().describe(
-      "Optional reason recorded with pause, cancel, terminate or close.",
+      "Optional reason recorded with cancel, terminate or close.",
     ),
   })
   .superRefine((value, context) => {
@@ -177,9 +176,9 @@ export const subagentLifecycleTool: RegisteredTool = {
   id: "subagent.lifecycle",
   label: "Control Subagent",
   description:
-    "Control the full lifecycle of a subagent owned by the current primary agent: start, list, inspect, wait, message, pause, resume, cancel, close, or terminate. Lifecycle actions are limited to direct child sessions. start requires prompt; every action except start and list requires childSessionId; message requires message.",
+    "Control the full lifecycle of a subagent owned by the current primary agent: start, list, inspect, wait, message, resume, cancel, close, or terminate. Lifecycle actions are limited to direct child sessions. start requires prompt; every action except start and list requires childSessionId; message requires message.",
   progressiveDetails:
-    "Use start for asynchronous work when the parent should continue; profile, templateId, deliverable and acceptanceCriteria apply to start only; profile configures the same general-purpose subagent as subagent.delegate, where profile.model must be an exact configured ref listed below and an omitted profile.model uses the configured model pool. Use the childSessionId returned by start or list for every later action, and pass timeoutMs only for wait. pause is resumable, cancel is terminal, close and terminate are hard stops, and message continues a stopped or completed child with new input.",
+    "Use start for asynchronous work when the parent should continue; profile, templateId, deliverable and acceptanceCriteria apply to start only; profile configures the same general-purpose subagent as subagent.delegate, where profile.model must be an exact configured ref listed below and an omitted profile.model uses the configured model pool. Use the childSessionId returned by start or list for every later action, and pass timeoutMs only for wait. cancel, close and terminate end the current run; resume starts a new run, and message starts a new run for a stopped or completed child with new input.",
   category: "task",
   internalGate: "task",
   mutability: "task",
@@ -214,7 +213,7 @@ export const subagentLifecycleTool: RegisteredTool = {
       if (!args.message) throw new AgentValidationError("message is required.");
       
       if (subagentHoldsSlot(child)) {
-        const message = "The subagent is already running; the message was not sent. Wait or pause it before messaging it.";
+        const message = "The subagent is already running; the message was not sent. Wait or stop it before messaging it.";
         return {
           outcome: "blocked",
           result: {
@@ -225,7 +224,7 @@ export const subagentLifecycleTool: RegisteredTool = {
             accepted: false,
             queued: false,
             message,
-            nextActions: ["wait", "pause"],
+            nextActions: ["wait", "terminate"],
           },
           displaySummary: message,
           artifacts: [],
@@ -238,7 +237,7 @@ export const subagentLifecycleTool: RegisteredTool = {
       return result(childView(child.id, input.sessionId), "Sent a new instruction to subagent.");
     }
     if (args.action === "resume") {
-      if (!["paused", "interrupted", "completed"].includes(child.status))
+      if (!["interrupted", "completed"].includes(child.status))
         throw new AgentValidationError(`Cannot resume subagent in status ${child.status}.`);
       agentRuntimeStore.updateSessionMetadata(child.id, { manualStop: null });
       agentRuntimeStore.updateSession(child.id, { status: "queued", updatedAt: nowIso(), completedAt: null });
@@ -247,15 +246,6 @@ export const subagentLifecycleTool: RegisteredTool = {
       return result(childView(child.id, input.sessionId), "Resumed subagent.");
     }
     const reason = args.reason ?? `Subagent ${args.action} by parent agent.`;
-    if (args.action === "pause") {
-      if (terminalStatuses.has(child.status)) throw new AgentValidationError("A terminal subagent cannot be paused.");
-      await interruptAgentSessionsAndWait([child.id], reason);
-      if (runtimeSessionControl.streamMode() === "authoritative") {
-        await runtimeSessionControl.stopSessionAuthoritative(child.id, "paused", reason);
-        return result(childView(child.id, input.sessionId), "Paused subagent.");
-      }
-      return result(agentSessionRuntime.cancel(child.id), "Paused subagent.");
-    }
     if (args.action === "cancel") {
       if (terminalStatuses.has(child.status)) return result(childView(child.id, input.sessionId), "Subagent already stopped.");
       await interruptAgentSessionsAndWait([child.id], reason);

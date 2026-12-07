@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Square } from "lucide-react";
 import { Button } from "../../../../shared/ui/ui/Button";
 import { Progress } from "../../../../shared/ui/ui/Progress";
 import { useFlowStore } from "../../data/flow-store";
@@ -11,8 +12,6 @@ import {
   IconCheck,
   IconDown,
   IconMsg,
-  IconPause,
-  IconPlay,
   IconRight,
   IconZap,
   PointIcon,
@@ -57,8 +56,7 @@ export function ProgressCard({ card }: FlowCardProps<"progress">) {
     ? live.activity
     : undefined;
   const threadId = card.threadId;
-  const canPause = status === "running" || status === "queued";
-  const canResume = status === "paused";
+  const canStop = status === "running" || status === "queued" || status === "waiting" || status === "blocked";
 
   if (status === "completed") {
     return (
@@ -122,14 +120,9 @@ export function ProgressCard({ card }: FlowCardProps<"progress">) {
             <IconMsg />{t("flowAddRequirement")}
           </Button>
         )}
-        {threadId && canPause && (
-          <Button variant="ghost" size="sm" onClick={() => void actions.control(threadId, "pause")}>
-            <IconPause />{t("flowPause")}
-          </Button>
-        )}
-        {threadId && canResume && (
-          <Button variant="ghost" size="sm" onClick={() => void actions.control(threadId, "resume")}>
-            <IconPlay />{t("flowResume")}
+        {threadId && canStop && (
+          <Button variant="ghost" size="sm" onClick={() => void actions.control(threadId, "stop")}>
+            <Square size={12} aria-hidden="true" />{t("flowStop")}
           </Button>
         )}
         <span className="grow" />

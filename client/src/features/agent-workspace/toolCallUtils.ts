@@ -122,6 +122,17 @@ export function upsertToolCallRecord(
 }
 
 
+/** Identifies skill loads injected by the runtime at the start of a turn. */
+export function isRuntimeSkillLoad(
+  call: { toolId: string; modelToolCallId?: string | null },
+): boolean {
+  return (
+    Boolean(call.modelToolCallId?.startsWith("turn_skill_")) &&
+    canonicalToolId(call.toolId) === "skill.load"
+  );
+}
+
+
 export function formatToolDuration(startedAt: string, endedAt: string): string | null {
   const ms = new Date(endedAt).getTime() - new Date(startedAt).getTime();
   if (!Number.isFinite(ms) || ms <= 10_000) return null;

@@ -1079,12 +1079,20 @@ function isValidUrl(value: string): boolean {
   }
 }
 
+
+/** Some providers require a larger output budget even for a minimal probe. */
+const PROBE_OUTPUT_TOKENS = 16;
+/** Anthropic Messages requires a cap; this is the runtime's own default size. */
+const PROBE_RETRY_OUTPUT_TOKENS = 8192;
+
 async function tryValidateOnce(
   baseUrl: string,
   format: ApiFormat,
   apiKey: string,
   model: string,
   signal: AbortSignal,
+  /** `undefined` asks for a normal-size answer instead of the tiny one. */
+  outputTokens: number | undefined,
 ): Promise<{ ok: boolean; status: number; message?: string; error?: string }> {
   if (format === "jev") {
     const root = normalizeJevBaseUrl(baseUrl);
@@ -1134,7 +1142,7 @@ async function tryValidateOnce(
       },
       body: JSON.stringify({
         model,
-        max_tokens: 1,
+        max_tokens: outputTokens ?? PROBE_RETRY_OUTPUT_TOKENS,
         messages: [{ role: "user", content: "ping" }],
       }),
       signal,
@@ -1160,7 +1168,11 @@ async function tryValidateOnce(
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
       },
-      body: JSON.stringify({ model, input: "ping", max_output_tokens: 1 }),
+      body: JSON.stringify({
+        model,
+        input: "ping",
+        ...(outputTokens === undefined ? {} : { max_output_tokens: outputTokens }),
+      }),
       signal,
     });
     if (resp.ok) {
@@ -1186,7 +1198,7 @@ async function tryValidateOnce(
     body: JSON.stringify({
       model,
       messages: [{ role: "user", content: "ping" }],
-      max_tokens: 1,
+      ...(outputTokens === undefined ? {} : { max_tokens: outputTokens }),
       stream: false,
     }),
     signal,
@@ -1199,6 +1211,16 @@ async function tryValidateOnce(
     };
   }
   return { ok: false, status: resp.status, error: await validationError(resp) };
+}
+
+/** Why a provider could not be reached. A refused `localhost` is an AggregateError with an empty message and only a code. */
+function unreachableReason(err: unknown): string {
+  const cause = err instanceof Error ? err.cause : undefined;
+  const message = cause instanceof Error ? cause.message : "";
+  const code = cause && typeof cause === "object" && "code" in cause && typeof cause.code === "string"
+    ? cause.code
+    : "";
+  return message || code || String(err);
 }
 
 async function validateAiApi(
@@ -1217,13 +1239,25 @@ async function validateAiApi(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15_000);
   try {
-    const result = await tryValidateOnce(
+    let result = await tryValidateOnce(
       baseUrl,
       input.format,
       apiKey,
       input.model,
       controller.signal,
+      PROBE_OUTPUT_TOKENS,
     );
+    // A request the server refused as written says nothing about connectivity,
+    // so it is asked once more without the tiny answer.
+    if (result.status === 400 || result.status === 422)
+      result = await tryValidateOnce(
+        baseUrl,
+        input.format,
+        apiKey,
+        input.model,
+        controller.signal,
+        undefined,
+      );
     if (result.ok) return { ok: true, message: result.message };
 
     if (input.format !== "jev" && result.status === 404 && !baseUrl.endsWith("/v1")) {
@@ -1234,12 +1268,21 @@ async function validateAiApi(
         apiKey,
         input.model,
         controller.signal,
+        PROBE_OUTPUT_TOKENS,
       );
       if (retry.ok)
         return { ok: true, message: retry.message, resolvedBaseUrl: altUrl };
     }
 
     return { ok: false, error: result.error };
+  } catch (err) {
+    // The provider status dot shows this text, so name the two transport failures.
+    return {
+      ok: false,
+      error: controller.signal.aborted
+        ? "连接超时 (15s)"
+        : `无法连接: ${unreachableReason(err)}`,
+    };
   } finally {
     clearTimeout(timeout);
   }

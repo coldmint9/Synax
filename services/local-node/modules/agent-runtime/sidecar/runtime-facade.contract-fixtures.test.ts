@@ -47,6 +47,7 @@ const SUBMIT_REQUIRED_FIELDS = [
 ] as const satisfies readonly (keyof SessionSubmitRequest)[];
 const INPUT_FIELDS = [
   "message",
+  "references",
   "contentParts",
   "messageSource",
   "model",

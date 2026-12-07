@@ -40,8 +40,7 @@ const DOT: Record<string, string> = {
   failed: "bg-destructive",
   waiting_permission: "bg-warning",
   waiting_input: "bg-warning",
-  interrupted: "bg-warning/60",
-  paused: "bg-warning/60",
+  interrupted: "bg-muted-foreground/40",
   queued: "bg-muted-foreground/60",
   cancelled: "bg-muted-foreground/40",
 };

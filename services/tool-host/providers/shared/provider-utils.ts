@@ -19,7 +19,7 @@ export function errorMessage(error: unknown): string {
 }
 
 
-export function abortError(context: ToolProviderContext): Error {
+export function abortError(context: Pick<ToolProviderContext, "signal">): Error {
   const reason = context.signal.reason;
   return reason instanceof Error
     ? reason
@@ -80,7 +80,7 @@ export async function withTimeout<T>(
 
 export async function abortable<T>(
   work: Promise<T>,
-  context: ToolProviderContext,
+  context: Pick<ToolProviderContext, "signal">,
   onAbort?: () => unknown,
 ): Promise<T> {
   if (context.signal.aborted) {

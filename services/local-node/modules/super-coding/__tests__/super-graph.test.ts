@@ -3,6 +3,7 @@ import {
   SUPER_DEFAULT_MAX_CONCURRENT,
   SUPER_MIN_CONCURRENT,
   normalizeSuperConcurrency,
+  workspaceFromMetadata,
   createEmptySuperGraph,
   liveNodeCount,
   superConcurrencyLimit,
@@ -62,6 +63,16 @@ function graph(overrides: Partial<SuperGraph> = {}): SuperGraph {
 function dependency(from: string, to: string): SuperEdge {
   return { id: `dep:${from}->${to}`, from, to, kind: "dependency", count: 1 };
 }
+
+describe("stored Super graphs", () => {
+  it("normalizes legacy paused nodes as cancelled without mutating stored metadata", () => {
+    const stored = graph({ nodes: [node("a"), node("b", { status: "completed" })] });
+    Reflect.set(stored.nodes[0], "status", "paused");
+    const workspace = workspaceFromMetadata("session-1", { superGraph: stored }, NOW);
+    expect(workspace.runs[0]?.nodes.map((entry) => entry.status)).toEqual(["cancelled", "completed"]);
+    expect(stored.nodes[0]?.status).toBe("paused");
+  });
+});
 
 describe("admitNode", () => {
   it("admits a node while the budget lasts", () => {
@@ -163,7 +174,7 @@ describe("createsCycle", () => {
 
 describe("archiveNode", () => {
   it("archives completed and failed nodes only", () => {
-    for (const status of ["queued", "running", "waiting_input", "paused", "archived"] as const) {
+    for (const status of ["queued", "running", "waiting_input", "archived"] as const) {
       const unchanged = graph({ nodes: [node("a", { status })] });
       expect(archiveNode(unchanged, "a", NOW)).toBe(unchanged);
     }
@@ -243,7 +254,7 @@ describe("mutators", () => {
         rev: 5,
         nodes: [node("a", { status, summary: "original" })],
       });
-      for (const nextStatus of ["queued", "running", "waiting_permission", "waiting_input", "paused", "completed", "failed"] as const) {
+      for (const nextStatus of ["queued", "running", "waiting_permission", "waiting_input", "completed", "failed"] as const) {
         expect(setNodeStatus(before, "a", {
           status: nextStatus, summary: "late", childSessionId: "late-child",
         }, NOW)).toBe(before);

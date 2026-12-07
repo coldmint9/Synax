@@ -5,10 +5,10 @@ import { assessArgv } from "../command-risk-policy.js";
 import { parseShell } from "../tools/shell-syntax.js";
 import { parseCommandJudgement } from "../command-risk-judge.js";
 
-const ROOT = "/Users/mint/workspace/synax-harness";
+const ROOT = "/Users/developer/workspace/synax-harness";
 const context: CommandReviewContext = {
   cwd: ROOT,
-  home: "/Users/mint",
+  home: "/Users/developer",
   checkPath(absolute, write) {
     if (/(?:^|\/)\.env(?:$|\/)|\.ssh/.test(absolute)) return { kind: "sensitive", resolved: absolute };
     if (write && /\/\.git(?:\/|$)/.test(absolute)) return { kind: "sensitive", resolved: absolute };
@@ -64,7 +64,7 @@ describe("command review", () => {
   it("still asks when a relative symlink target leaves the workspace", () => {
     const review = reviewShellText("ln -s ../../../etc/passwd .head-check/client/passwd", context);
     expect(review.outcome).toBe("ask");
-    expect(review.externalPaths).toContain("/Users/mint/workspace/etc/passwd");
+    expect(review.externalPaths).toContain("/Users/developer/workspace/etc/passwd");
   });
 
   it("keeps cwd semantics for hard links and ln -r", () => {
@@ -75,7 +75,7 @@ describe("command review", () => {
   it("checks path-like arguments of programs the rules cannot classify", () => {
     const review = reviewShellText("make -C ../../outside target", context);
     expect(review.outcome).toBe("ask");
-    expect(review.externalPaths).toContain("/Users/mint/outside");
+    expect(review.externalPaths).toContain("/Users/developer/outside");
   });
 
   it.each([

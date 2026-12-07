@@ -11,7 +11,6 @@ import {
   buildApiDrafts,
   configuredModelList,
   createCustomDraft,
-  createCcSwitchGatewayDraft,
   createDraftFromPreset,
   draftToConnection,
   draftToProviderDef,
@@ -30,24 +29,6 @@ import {
   type ApiProviderDraft,
 } from "../providerPresets";
 import { validateProviderDraft } from "../validation";
-
-describe("CC Switch gateway", () => {
-  it("uses the local Claude router and preserves gateway mode after saving", () => {
-    const draft = createCcSwitchGatewayDraft();
-    expect(validateProviderDraft(draft)).toEqual([]);
-    expect(draftToConnection(draft)).toMatchObject({
-      baseUrl: "http://127.0.0.1:15721",
-      apiKey: "PROXY_MANAGED",
-      extra: { connectionMode: "gateway", apiFormat: "anthropic", model: "claude-sonnet-5" },
-    });
-    const provider = draftToProviderDef(draft);
-    const loaded = buildApiDrafts({
-      ...makeConfig(provider),
-      providerConnections: { [draft.id]: { ...draftToConnection(draft), apiKey: undefined, apiKeyMasked: "PR••••ED" } },
-    }, [provider]).find(item => item.id === draft.id);
-    expect(loaded).toMatchObject({ connectionMode: "gateway", format: "anthropic", model: "claude-sonnet-5" });
-  });
-});
 
 describe("provider display labels", () => {
   it("resolves the configured provider name instead of the internal id", () => {

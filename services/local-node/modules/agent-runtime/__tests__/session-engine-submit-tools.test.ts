@@ -27,7 +27,7 @@ vi.mock("../tool-registry.js", () => ({
     listForSession: () => [
       { id: "file.read", category: "read", mutability: "read" },
       { id: "file.write", category: "write", mutability: "write" },
-      { id: "browser.navigate", category: "read", mutability: "read" },
+      { id: "mcp.builtin-synax-browser.navigate", category: "mcp", mutability: "write" },
       { id: "session.list", category: "task", mutability: "task" },
     ],
   },
@@ -141,7 +141,7 @@ async function submit() {
   state.prepared = [
     tool("file.read"),
     tool("file.write"),
-    tool("browser.navigate"),
+    tool("mcp.builtin-synax-browser.navigate"),
     tool("session.list"),
     tool("computer.use"),
     tool("mcp.custom.search"),
@@ -173,7 +173,7 @@ it("declares the authority default locally, including the device tool", async ()
 
   expect(routes.get("file.read")).toBe("native");
   expect(routes.get("file.write")).toBe("rpc");
-  expect(routes.get("browser.navigate")).toBe("rpc");
+  expect(routes.get("mcp.builtin-synax-browser.navigate")).toBe("rpc");
   expect(routes.get("session.list")).toBe("rpc");
   expect(routes.get("computer.use")).toBe("rpc");
   expect(routes.get("mcp.custom.search")).toBe("rpc");
@@ -230,7 +230,7 @@ it("drops authority tools on a cloud deployment without a gateway callback", asy
 
   expect(routes.get("file.read")).toBe("native");
   expect(routes.get("file.write")).toBe("rpc");
-  expect(routes.get("browser.navigate")).toBe("rpc");
+  expect(routes.has("mcp.builtin-synax-browser.navigate")).toBe(false);
   expect(routes.has("session.list")).toBe(false);
   expect(routes.has("computer.use")).toBe(false);
 });

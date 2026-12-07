@@ -134,14 +134,14 @@ describe("planSessionResume", () => {
   it("honours an explicit user stop", () => {
     expect(
       planSessionResume(
-        session({ status: "paused", blockedReason: "User requested session stop." }),
+        session({ status: "interrupted", blockedReason: "User requested session stop." }),
         { now: NOW },
       ),
     ).toEqual({ resume: false });
     
     expect(
       planSessionResume(
-        session({ status: "paused", sessionMetadata: { manualStop: { at: "2026-10-29T11:00:00.000Z" } } }),
+        session({ status: "interrupted", sessionMetadata: { manualStop: { at: "2026-10-29T11:00:00.000Z" } } }),
         { now: NOW },
       ),
     ).toEqual({ resume: false });
@@ -155,7 +155,7 @@ describe("planSessionResume", () => {
 
   it("waits for the user after a goal declares a blocker", () => {
     const paused = session({
-      status: "paused",
+      status: "interrupted",
       blockedReason: "A required service is unavailable.",
       sessionMetadata: { mode: "goal", goal: { objective: "Ship the feature", status: "blocked" } },
     });
@@ -213,7 +213,7 @@ describe("planSessionResume", () => {
     expect(parentStillNeedsChild(undefined)).toBe(false);
     expect(
       parentStillNeedsChild(
-        session({ status: "paused", sessionMetadata: { manualStop: { at: "2026-10-29T11:00:00.000Z" } } }),
+        session({ status: "interrupted", sessionMetadata: { manualStop: { at: "2026-10-29T11:00:00.000Z" } } }),
       ),
     ).toBe(false);
     expect(
@@ -221,7 +221,7 @@ describe("planSessionResume", () => {
         session({ status: "running", sessionMetadata: { archivedAt: "2026-10-29T11:00:00.000Z" } }),
       ),
     ).toBe(false);
-    for (const status of ["running", "queued", "waiting_input", "paused", "interrupted"] as const)
+    for (const status of ["running", "queued", "waiting_input", "interrupted"] as const)
       expect(parentStillNeedsChild(session({ status }))).toBe(true);
   });
 
@@ -254,7 +254,7 @@ describe("session patch translation", () => {
   it("clears the queue when a turn finishes or the user stops it", () => {
     expect(clearsAutoResume("completed", null)).toBe(true);
     expect(clearsAutoResume("cancelled", null)).toBe(true);
-    expect(clearsAutoResume("paused", "User requested session stop.")).toBe(true);
+    expect(clearsAutoResume("interrupted", "User requested session stop.")).toBe(true);
     expect(clearsAutoResume("failed", "Invalid API key")).toBe(true);
     expect(clearsAutoResume("failed", "fetch failed")).toBe(false);
     expect(clearsAutoResume("running", null)).toBe(false);
@@ -266,7 +266,7 @@ describe("session patch translation", () => {
     expect(resumeDecisionForPatch("interrupted", "Runtime host is shutting down.")).toBe(
       "restart",
     );
-    expect(resumeDecisionForPatch("paused", "User requested session stop.")).toBeNull();
+    expect(resumeDecisionForPatch("interrupted", "User requested session stop.")).toBeNull();
   });
 });
 

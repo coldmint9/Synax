@@ -168,9 +168,9 @@ describe("interaction reply gating", () => {
     });
   });
 
-  it.each(["completed", "interrupted", "failed", "paused", "cancelled"] as const)("accepts an unanswered form after the session became %s", (status) => {
+  it.each(["completed", "interrupted", "failed", "interrupted", "cancelled"] as const)("accepts an unanswered form after the session became %s", (status) => {
     const { interactionId } = ask();
-    const runStatus = status === "paused" ? "interrupted" : status;
+    const runStatus = status === "interrupted" ? "interrupted" : status;
     store.updateRun(runId, { status: runStatus, completedAt: nowIso() });
     store.updateSession(sessionId, {
       status,
@@ -200,7 +200,7 @@ describe("interaction reply gating", () => {
   it("still validates an inactive form before resolving it", () => {
     const { interactionId } = ask();
     store.updateRun(runId, { status: "interrupted", completedAt: nowIso() });
-    store.updateSession(sessionId, { status: "paused", activeRunId: null });
+    store.updateSession(sessionId, { status: "interrupted", activeRunId: null });
     expect(() => interactionService.reply(sessionId, interactionId, {
       revision: 2, action: "submit", answers: { file: "README.md" },
     })).toThrow(/stale/);

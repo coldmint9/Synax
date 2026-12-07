@@ -99,8 +99,8 @@ export const FLOW_APPROVAL_BLOCK_MS = 5 * 60_000;
 export const FLOW_MEMBER_RUN_RETRIES = 3;
 
 const ACTIVE = new Set(["queued", "running", "stopping", "waiting_permission", "waiting_input"]);
-const ACCEPTS = new Set(["idle", "completed", "failed", "interrupted", "cancelled", "paused"]);
-const UNFINISHED = new Set(["running", "queued", "waiting", "blocked", "paused"]);
+const ACCEPTS = new Set(["idle", "completed", "failed", "interrupted", "cancelled"]);
+const UNFINISHED = new Set(["running", "queued", "waiting", "blocked"]);
 
 
 export interface FlowMemberRosterEntry {
@@ -1104,7 +1104,7 @@ export class FlowMemberAgentService {
     }
     if (session.swarm === "running" || record.memberAgent.settledRuns.includes(latest.runId)) return;
     if (latest.status === "completed" || latest.status === "failed") await this.settleRun(channelId, record, latest.runId, latest.status);
-    else if (["interrupted", "cancelled", "paused"].includes(session.status ?? "")) await this.reportBlocked(channelId, record, `stop:${latest.runId}`, "被停止了", false);
+    else if (["interrupted", "cancelled"].includes(session.status ?? "")) await this.reportBlocked(channelId, record, `stop:${latest.runId}`, "被停止了", false);
   }
 
   private async reportBlocked(channelId: string, record: FlowThreadRecord, key: string, what: string, approvalWait: boolean): Promise<void> {
@@ -1738,7 +1738,7 @@ export class FlowMemberAgentService {
       if (latest?.runId !== recovery.settledRunId || !["completed", "failed"].includes(session?.status ?? "") || record.view.userIntervened || record.view.closedAt)
         throw new FlowAgentToolError("旧轮次已由他人接续或停止，请重新查看当前进展。", "FORBIDDEN");
     } else if (batch.some(entry => entry.threadId === threadId && entry.kind === "thread_blocked" && entry.replyOnly)) {
-      throw new FlowAgentToolError("事项已由用户暂停、停止或正在等待审批。", "FORBIDDEN");
+      throw new FlowAgentToolError("事项已由用户停止或正在等待审批。", "FORBIDDEN");
     }
     return record;
   }

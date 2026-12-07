@@ -6,6 +6,7 @@
   "mode": "continue",
   "input": {
     "message": "hello",
+    "references": [{ "kind": "file", "id": "src/index.ts" }],
     "messageSource": "user",
     "contentParts": [
       {

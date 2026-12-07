@@ -4,8 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { LlmProviderModal } from "./LlmProviderModal";
 import {
   createCustomDraft,
-  createCcSwitchGatewayDraft,
-  createCcSwitchChatGptDraft,
   draftToProviderDef,
   type ApiProviderDraft,
 } from "../lib/providerPresets";
@@ -50,43 +48,6 @@ async function models(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("provider setup", () => {
-  it("saves the managed ChatGPT route with a user-provided gateway token", async () => {
-    const { user, onSave, onDiscoverModels } = setup(createCcSwitchChatGptDraft());
-    const address = screen.getByRole("textbox", { name: "Gateway 地址" });
-    expect(address).toHaveValue("http://127.0.0.1:15721/claude-desktop/v1");
-    await user.click(screen.getByRole("button", { name: "保存" }));
-    const token = screen.getByLabelText("CC Switch 网关令牌");
-    expect(token).toBeInvalid();
-    await user.type(token, "test-gateway-token");
-    await user.click(screen.getByRole("combobox", { name: "模型", exact: true }));
-    expect(onDiscoverModels).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "保存" }));
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-      apiKey: "test-gateway-token",
-      format: "anthropic",
-      model: "claude-sonnet-5",
-    })));
-  });
-
-  it("configures CC Switch as a gateway and allows changing the local port", async () => {
-    const { user, onSave, onDiscoverModels } = setup(createCcSwitchGatewayDraft());
-    const address = screen.getByRole("textbox", { name: "Gateway 地址" });
-    expect(address).toHaveValue("http://127.0.0.1:15721");
-    expect(screen.getByLabelText("Gateway API Key")).toHaveValue("PROXY_MANAGED");
-    await user.clear(address);
-    await user.type(address, "http://127.0.0.1:17777");
-    await user.click(screen.getByRole("combobox", { name: "模型", exact: true }));
-    expect(onDiscoverModels).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "保存" }));
-    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
-    expect(onSave.mock.calls[0][0]).toMatchObject({
-      connectionMode: "gateway",
-      baseUrl: "http://127.0.0.1:17777",
-      format: "anthropic",
-      model: "claude-sonnet-5",
-    });
-  });
-
   it("saves the protocol default modalities for a new OpenAI-compatible provider", async () => {
     const { user, onSave } = setup({ model: "model-a", models: ["model-a"] });
     await models(user);

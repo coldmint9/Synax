@@ -300,7 +300,7 @@ describe("tool call display names", () => {
 });
 
 describe("shell command rows", () => {
-  const command = "cd /Users/mint/workspace/Synax && rm -f client/src/a.ts && git status --porcelain";
+  const command = "cd /Users/developer/workspace/Synax && rm -f client/src/a.ts && git status --porcelain";
   const visible = "rm -f client/src/a.ts && git status --porcelain";
   const bash: ToolCallView = {
     ...call,

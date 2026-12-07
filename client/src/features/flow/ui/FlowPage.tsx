@@ -243,8 +243,24 @@ function ChannelView({
         store().updateChannel(channelId, (s) => applyCard(s, response.card));
       },
       control: async (threadId: string, control: FlowThreadControl) => {
-        const detail = await flowApi.controlThread(threadId, { control, actionId: actionId() });
-        store().updateChannel(channelId, (s) => applyThread(s, detail.thread));
+        const previous = store().channels[channelId]?.threads[threadId];
+        const stopped = control === "stop" && previous
+          ? { ...previous, status: "stopped" as const }
+          : undefined;
+        if (stopped) store().updateChannel(channelId, (s) => ({
+          ...s, threads: { ...s.threads, [threadId]: stopped },
+        }));
+        try {
+          const detail = await flowApi.controlThread(threadId, { control, actionId: actionId() });
+          store().updateChannel(channelId, (s) => applyThread(s, detail.thread));
+        } catch (error) {
+          if (stopped && previous) store().updateChannel(channelId, (s) =>
+            s.threads[threadId] === stopped
+              ? { ...s, threads: { ...s.threads, [threadId]: previous } }
+              : s,
+          );
+          throw error;
+        }
       },
       openThread,
       openPeer,

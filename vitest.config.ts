@@ -25,6 +25,8 @@ export default defineConfig({
     exclude: [
       ...configDefaults.exclude,
       "**/.claude/worktrees/**",
+      "services/local-node/skills/builtin/poteto-mode/scripts/**",
+      "services/local-node/skills/builtin/statechart/scripts/**",
     ],
   },
 });

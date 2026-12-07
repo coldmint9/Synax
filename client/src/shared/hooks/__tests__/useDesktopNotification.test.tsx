@@ -253,9 +253,9 @@ describe("desktop session lifecycle notifications", () => {
       );
     },
   );
-  it("stays silent when the reader paused the session by hand", async () => {
+  it("stays silent when the reader stopped the session by hand", async () => {
     resolveSession({
-      status: "paused",
+      status: "interrupted",
       pendingResumeToken: null,
       completedAt: null,
       resultSummary: "User stopped run.",
@@ -264,20 +264,20 @@ describe("desktop session lifecycle notifications", () => {
       },
     });
     renderHook(() => useDesktopNotification(vi.fn()));
-    changed({ status: "paused" });
+    changed({ status: "interrupted" });
     await act(async () => {});
     expect(native.showDesktopNotification).not.toHaveBeenCalled();
   });
-  it("still notifies a pause the runtime parked on its own", async () => {
+  it("still notifies an unexpected runtime interruption", async () => {
     resolveSession({
-      status: "paused",
+      status: "interrupted",
       pendingResumeToken: null,
       completedAt: null,
       blockedReason: "Goal blocked: missing credentials.",
       resultSummary: "Goal blocked: missing credentials.",
     });
     renderHook(() => useDesktopNotification(vi.fn()));
-    changed({ status: "paused" });
+    changed({ status: "interrupted" });
     await waitFor(() =>
       expect(native.showDesktopNotification).toHaveBeenCalledOnce(),
     );

@@ -21,7 +21,7 @@
 import type { McpServerConfig } from "../local-node/infrastructure/runtime/config/config-types.js";
 import { enabledMcpServers } from "../local-node/infrastructure/mcp/effective-mcp-servers.js";
 import { builtinMcpToolIsReadOnly } from "../local-node/infrastructure/runtime/config/builtin-mcp-servers.js";
-import { createBrowserProvider } from "./providers/browser/index.js";
+import { BROWSER_MCP_ID } from "../mcp/browser/browser-manifest.js";
 import {
   GATEWAY_TOKEN_ENV,
   GATEWAY_TOOLS_ENV,
@@ -41,7 +41,6 @@ import {
 import { startToolHostFromEnv, type ToolHostServer } from "./server.js";
 
 export const TOOL_HOST_MCP_SERVERS_ENV = "SYNAX_TOOL_HOST_MCP_SERVERS";
-export const TOOL_HOST_ASSETS_DIR_ENV = "SYNAX_TOOL_HOST_ASSETS_DIR";
 
 export const TOOL_HOST_PARENT_WATCH_ENV = "SYNAX_TOOL_HOST_PARENT_WATCH";
 
@@ -107,16 +106,17 @@ export function toolHostProvidersFromEnv(
         ? { gateway: { url: gatewayUrl, token: gatewayToken } }
         : {}),
     }),
-    createBrowserProvider(),
   ];
   const override = env[TOOL_HOST_MCP_SERVERS_ENV];
-  const servers =
-    override !== undefined ? parseMcpServerConfigs(override) : enabledMcpServers();
+  const loadServers = () => enabledMcpServers().filter((server) => server.id !== BROWSER_MCP_ID);
+  const servers = override !== undefined
+    ? parseMcpServerConfigs(override).filter((server) => server.id !== BROWSER_MCP_ID)
+    : loadServers();
   providers.push(
     createMcpProvider({
       servers: servers.map((config) => ({ config })),
       trustedReadOnlyTool: override === undefined ? builtinMcpToolIsReadOnly : () => false,
-      ...(override === undefined ? { loadServers: () => enabledMcpServers() } : {}),
+      ...(override === undefined ? { loadServers } : {}),
     }),
   );
   const gateway = createGatewayProviderFromEnv(env);

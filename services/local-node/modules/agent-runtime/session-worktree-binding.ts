@@ -16,7 +16,7 @@ import { emitRuntimeBusEvent } from './runtime-bus-bridge.js';
 import { currentExecutionContext, assertRuntimeExecutionCurrent } from '../../infrastructure/runtime/execution-context.js';
 
 const busy = (session: AgentSession) => Boolean(session.activeRunId || session.sessionMetadata?.runtimeControl ||
-  ['running', 'waiting_permission', 'waiting_input', 'paused'].includes(session.status));
+  ['running', 'waiting_permission', 'waiting_input'].includes(session.status));
 
 export async function bindSessionWorktree(sessionId: string, input: { rootId: string; path: string; expectedPath: string }, actor: 'user' | 'agent' = 'user') {
   return withSessionWorkspaceLock(sessionId, async () => {

@@ -3,7 +3,7 @@ import { gitMergeReplyParts, type GitMergeReplyPart } from "./gitMergeTranscript
 import type { InlineVisualizationReference } from "./visualizationTranscript";
 import type { RuntimeContentPart } from "../../adapters/transport/runtimeMedia";
 import { hasDisplayableReasoning } from "./activityText";
-import { toolCallRecordToView } from "./toolCallUtils";
+import { isRuntimeSkillLoad, toolCallRecordToView } from "./toolCallUtils";
 import {
   hoistSubagentCards,
   subagentCardTarget,
@@ -285,6 +285,7 @@ export function buildInterleavedTurns(
 
     const stepToolCalls = toolCallsByStep.get(step.id) ?? [];
     for (const tc of stepToolCalls) {
+      if (isRuntimeSkillLoad(tc)) continue;
       items.push({
         timestamp: new Date(tc.startedAt).getTime(),
         block: {

@@ -1,3 +1,4 @@
+import { browserToolId } from "../../../mcp/browser/browser-manifest.js";
 import { asSchema } from "../../infrastructure/llm-runtime/tool-schema.js";
 import type { AgentRun, StreamTurnRequest } from "./contracts.js";
 import { agentRuntimeStore as store } from "./session-store.js";
@@ -46,6 +47,8 @@ import { buildProjectBuildInstructions } from "./project-build-instructions.js";
 import { activeTurnReferences, effectiveTurnMcpIds, pendingTurnReferenceSkillLoads } from "./turn-reference-state.js";
 import { presentationDecision, pendingPresentationSkillLoads } from "./presentation-runtime.js";
 import { pendingPerfDisciplineSkillLoads } from "./perf-discipline-loads.js";
+import { resolveDefaultWorkflowSkill } from "./default-workflow-skill.js";
+import { projectedToolApproval } from "./session-engine-approval.js";
 import { loadedSkillContext } from "./skill-context.js";
 import { measureContextPrompt } from "./context-measure.js";
 import { freezeSystemPrompt } from "./system-prompt-freeze.js";
@@ -431,6 +434,8 @@ export async function buildNativeStepContext(
     ? store.tryGetContextBundle(session.contextSnapshotId)
     : null;
   const availableToolIdsForPrompt = tools.map(tool => tool.runtimeName);
+  const browserMcpAvailable = availableToolIdsForPrompt.includes("mcp.invoke") &&
+    availableToolIds.includes(browserToolId("screenshot"));
   const permissionTier = readSessionPermissionConfig(currentSession.sessionMetadata).permissionTier;
   const modePromptSection = synaxAgent.buildModePromptSection(currentSession);
   const variantPromptSection = synaxAgent.buildVariantPromptSection(currentSession);
@@ -500,14 +505,17 @@ export async function buildNativeStepContext(
         when: (skill.description ?? "").replace(/\s+/g, " ").trim(),
       })).join("\n")
     : null;
-  const potetoMode = !session.parentSessionId && session.sessionMetadata?.subagentProfile == null
-    && availableToolIdsForPrompt.includes("skill.load")
-    ? skills.find((skill) => skill.name === "poteto-mode")
-    : undefined;
-  const defaultSkillIds = potetoMode ? [potetoMode.id] : [];
-  const playbookGuide = potetoMode ? [
+  const workflowTool = capabilities.tools.find((tool) => tool.id === "skill.load");
+  const workflowApproval = workflowTool && projectedToolApproval(currentSession.permissionRules ?? [], workflowTool);
+  // The engine applies argument-based skill rules conservatively to the whole tool.
+  // A default load should never add an approval to the user's selected tools.
+  const workflowSkill = workflowApproval === "ask" || workflowApproval === "deny"
+    ? undefined
+    : resolveDefaultWorkflowSkill(skills, availableToolIdsForPrompt);
+  const defaultSkillIds = workflowSkill ? [workflowSkill.id] : [];
+  const playbookGuide = workflowSkill ? [
     "## pstack playbooks",
-    `Use ${JSON.stringify(potetoMode.id)} as the default engineering workflow once its skill.load succeeds. Answer greetings and simple questions directly.`,
+    `Use ${JSON.stringify(workflowSkill.id)} as the default engineering workflow once its skill.load succeeds. Answer greetings and simple questions directly.`,
     "Use the user's goal, constraints, and observable acceptance checks to pick a playbook from that skill. Rematch when the user starts a new task.",
     "Follow the linked playbook and load only the skills it calls for. Resolve relative files from the skill receipt's installPath.",
     "Use the session's available tools and permissions for each step. Verify the outcome against the acceptance checks and report the evidence.",
@@ -547,12 +555,13 @@ export async function buildNativeStepContext(
       playbookGuide,
       skills: skillsSection,
       capabilities: capabilities.prompt,
+      browserMcp: browserMcpAvailable ? "mounted" : null,
       references: references?.content ?? null,
       context: JSON.stringify(projectReferenceBlocks(contextBundle)),
       presentation: presentation?.mode ?? null,
     },
   }, () => [buildLoopSystemPrompt({
-    profile, context: contextBundle,
+    profile, context: contextBundle, browserMcpAvailable,
     availableToolIds: availableToolIdsForPrompt,
     effectivePermissionRules: currentSession.permissionRules, permissionTier,
     isSubSession: Boolean(session.parentSessionId), locale: input.locale,

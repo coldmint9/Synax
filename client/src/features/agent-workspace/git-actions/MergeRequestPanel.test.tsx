@@ -38,7 +38,7 @@ const pullRequest = (number: number, title: string): RemotePullRequest => ({
   baseSha: "b".repeat(40),
   mergeable: true,
   mergeStatus: "clean",
-  author: "mint",
+  author: "developer",
   checks: [],
   sameRepository: true,
   updatedAt: "",

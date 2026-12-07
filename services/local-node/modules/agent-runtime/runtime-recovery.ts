@@ -411,7 +411,7 @@ export async function recoverRuntimeSession(
           blockedReason: answerForm.request.title,
         }
       : {
-          status: "paused" as const,
+          status: "interrupted" as const,
           pendingResumeToken: null,
           blockedReason: reason,
         };

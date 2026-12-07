@@ -76,10 +76,7 @@ function projectRules(
   const governed = governedTools(session, tools);
   const decisions: SessionSubmitApprovalRule[] = [];
   for (const tool of governed) {
-    const governing = rules.filter(
-      (rule) => rule.gate !== "approval_mode" && gateMatches(rule, tool),
-    );
-    const action = projectedAction(governing);
+    const action = projectedToolApproval(rules, tool);
     if (action) decisions.push({ pattern: tool.name, action });
   }
   if (decisions.length === 0) return [];
@@ -104,9 +101,13 @@ function projectRules(
 
 
 
-function projectedAction(
-  governing: readonly PermissionRule[],
+export function projectedToolApproval(
+  rules: readonly PermissionRule[],
+  tool: Pick<GovernedTool, "category" | "internalGate">,
 ): PermissionAction | undefined {
+  const governing = rules.filter(
+    (rule) => rule.gate !== "approval_mode" && gateMatches(rule, tool),
+  );
   const last = governing.at(-1);
   if (!last) return undefined;
   if (last.pattern === ALL) return last.action;
@@ -114,7 +115,10 @@ function projectedAction(
 }
 
 
-function gateMatches(rule: PermissionRule, tool: GovernedTool): boolean {
+function gateMatches(
+  rule: PermissionRule,
+  tool: Pick<GovernedTool, "category" | "internalGate">,
+): boolean {
   
   if (rule.gate === "task") return tool.internalGate === "task";
   if (rule.gate === ALL) return true;

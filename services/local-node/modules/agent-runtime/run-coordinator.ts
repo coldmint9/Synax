@@ -315,6 +315,13 @@ export class RunCoordinator {
     
     
   }
+  /** A pass that read before the mutation may have seen an empty queue. */
+  async dispatchChangedQueue(sessionId: string, forced = false): Promise<boolean> {
+    const previous = this.queueDispatches.get(sessionId);
+    if (previous) await previous.catch(() => false);
+    return this.dispatchQueuedInput(sessionId, forced);
+  }
+
   
   dispatchQueuedInput(sessionId: string, forced = false): Promise<boolean> {
     const pending = this.queueDispatches.get(sessionId);
@@ -425,12 +432,7 @@ export class RunCoordinator {
     
     
     interactionService.cancel(sessionId);
-    
-    
-    
-    const inflight = this.queueDispatches.get(sessionId);
-    if (inflight) await inflight.catch(() => false);
-    return this.dispatchQueuedInput(sessionId, true);
+    return this.dispatchChangedQueue(sessionId, true);
   }
   private async submitGoalContinuation(
     sessionId: string,

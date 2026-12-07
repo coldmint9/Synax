@@ -415,7 +415,7 @@ export class FlowDecisionApplierService implements FlowDecisionApplier {
     const record = await this.requireThread(channelId, decision.threadId);
     const control = decision.control ?? "stop";
     await this.applyControl(channelId, record.view.id, control, `route:${key}`);
-    const label = control === "pause" ? "已暂停" : control === "resume" ? "继续" : "已停止";
+    const label = control === "resume" ? "继续" : "已停止";
     await this.receipt(decision, key, { threadId: record.view.id, agentId: record.view.ownerAgentId, label: `${label} ${record.view.title}` });
   }
 
@@ -427,13 +427,13 @@ export class FlowDecisionApplierService implements FlowDecisionApplier {
         const session = await this.deps.runtime.getSession(record.view.rootSessionId);
         const mailbox = await this.deps.repo.getMailbox(channelId, threadId);
         const hasMail = mailbox.entries.some((e) => e.index > mailbox.deliveredThrough);
-        if (!hasMail && session && (session.status === "paused" || session.status === "interrupted" || session.status === "cancelled"))
+        if (!hasMail && session && (session.status === "interrupted" || session.status === "cancelled"))
           await this.deps.runtime.submit(record.view.rootSessionId, null, `flow-control:${threadId}:${onceKey}`, { origin: "user", mode: "continue" });
       });
       await this.deps.reconciler.reconcileThread(channelId, threadId, { force: true });
       return;
     }
-    await this.once(channelId, threadId, `control:${onceKey}`, () => this.stopSession(record, control === "pause" ? "paused" : "interrupted"));
+    await this.once(channelId, threadId, `control:${onceKey}`, () => this.stopSession(record, "interrupted"));
     await this.deps.reconciler.reconcileThread(channelId, threadId);
   }
 
@@ -694,7 +694,7 @@ export class FlowDecisionApplierService implements FlowDecisionApplier {
     );
   }
 
-  private async stopSession(record: FlowThreadRecord, mode: "paused" | "interrupted" = "paused"): Promise<void> {
+  private async stopSession(record: FlowThreadRecord, mode: "interrupted" = "interrupted"): Promise<void> {
     const session = await this.deps.runtime.getSession(record.view.rootSessionId);
     if (!session || !["queued", "running", "stopping", "waiting_permission", "waiting_input"].includes(session.status ?? "")) return;
     

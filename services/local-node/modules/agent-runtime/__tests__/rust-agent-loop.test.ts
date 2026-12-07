@@ -253,10 +253,37 @@ it("does not renew an incomplete response stopped by content filtering", async (
     event(response, "response.incomplete", { response: { status: "incomplete", incomplete_details: { reason: "content_filter" } } });
     response.end();
   };
-  const events = await collect(observe(await start("openai-responses")));
+  const events = await collect(observe(await start("openai-responses"), 0, 25_000));
   expect(events.at(-1)?.type).toBe("error");
-  expect(requests).toHaveLength(1);
-});
+  // The verdict is a refusal: one attempt and three replays, none of them a
+  // continuation instruction.
+  expect(requests).toHaveLength(4);
+}, 30_000);
+
+it("replays a reply the classifier ended instead of failing the step", async () => {
+  respond = (_request, response) => {
+    begin("openai", response);
+    if (requests.length === 1) {
+      text("openai", response, "Half an answer");
+      chat(response, {}, "content_filter");
+      response.end("data: [DONE]\n\n");
+      return;
+    }
+    text("openai", response, "The whole answer");
+    end("openai", response);
+  };
+  const events = await collect(observe(await start("openai"), 0, 15_000));
+  expect(events.at(-1)?.type).toBe("done");
+  const retries = events.filter(event => event.type === "retry_status").map(event => event.retry);
+  expect(retries.map(retry => retry?.reason)).toContain("refusal");
+  expect(retries.map(retry => retry?.maxRetries)).toContain(3);
+  // The same request is asked again: a verdict is replayed, never continued.
+  expect(requests).toHaveLength(2);
+  expect(requests[1].body).toEqual(requests[0].body);
+  expect(events.filter(event => event.type === "text-delta").map(event => event.delta)).toContain(
+    "The whole answer",
+  );
+}, 30_000);
 
 it.each(protocols)("%s streams before upstream completion and replays only unacknowledged output", async protocol => {
   let finish!: () => void;

@@ -39,8 +39,8 @@ export const settingsSearchEntries: SettingsSearchEntry[] = [
     section: "general",
     title: { zh: "通用与外观", en: "General & appearance" },
     keywords: [
-      "主题", "深色", "浅色", "强调色", "语言", "字体", "布局", "侧边栏", "界面",
-      "theme", "dark", "light", "accent", "language", "font", "layout", "sidebar", "ui",
+      "主题", "深色", "浅色", "强调色", "语言", "字体", "布局", "侧边栏", "界面", "运行中发送消息", "排队", "引导下一步",
+      "theme", "dark", "light", "accent", "language", "font", "layout", "sidebar", "ui", "send", "queue", "steer",
     ],
   },
   {

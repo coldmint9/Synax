@@ -8,7 +8,7 @@ import { terminalPlainLine, terminalTailLines } from "../terminal-plain-text";
 
 
 const ZSH_PROMPT =
-  "\x1b[1m\x1b[7m%\x1b[27m\x1b[1m\x1b[0m\r \r\x1b]2;mint@host:~/repo\x07\x1b]1;repo\x07" +
+  "\x1b[1m\x1b[7m%\x1b[27m\x1b[1m\x1b[0m\r \r\x1b]2;developer@host:~/repo\x07\x1b]1;repo\x07" +
   "\x1b[0m\x1b[27m\x1b[24m\x1b[J\x1b[01;32m➜  \x1b[36msynax-harness\x1b[00m \x1b[01;34mgit:(\x1b[31mmaster\x1b[34m) \x1b[33m✗\x1b[00m \x1b[K" +
   "p\bpython3 -q\x1b[10D\x1b[32mp\x1b[32my\x1b[32mt\x1b[32mh\x1b[32mo\x1b[32mn\x1b[32m3\x1b[39m\x1b[3C\x1b[?1l\x1b>\x1b[?2004l\r";
 

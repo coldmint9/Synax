@@ -1,9 +1,8 @@
-import { agentRuntimeApi } from "../../../adapters/transport/agentRuntime";
 import { useShellStore } from "../../../shared/state/shellStore";
 import { canEnqueueSessionInput } from "../sessionComposerState";
 import { useAgentSessionStore, type SessionInputBody } from "./agentSessionStore";
 import type { ConversationController } from "./conversationController";
-import { conversationTurnMode, submitConversationMessage } from "./submitConversationMessage";
+import { cancelSessionRunRequest, conversationTurnMode, submitConversationMessage, submitSessionRun } from "./submitConversationMessage";
 
 
 export function conversationActions(controller: ConversationController) {
@@ -16,33 +15,51 @@ export function conversationActions(controller: ConversationController) {
       const session = controller.getSnapshot().session;
       if (!session) throw new Error("Conversation is still loading.");
       if (canEnqueueSessionInput(session)) {
-        await agentRuntimeApi.enqueueInput(sessionId, body);
-        await useAgentSessionStore.getState().loadInputQueue(sessionId);
-        return "queued";
+        return useAgentSessionStore.getState().enqueueSessionInput(sessionId, body, session.activeRunId);
       }
-      const { run } = await submitConversationMessage(sessionId, {
-        message: body.message, contentParts: body.contentParts, references: body.references,
-        messageSource: body.messageSource, model: body.model ?? undefined,
-        reasoningEffort: body.reasoningEffort ?? undefined,
-        locale: useShellStore.getState().preferences.locale,
-      }, conversationTurnMode(session));
-      controller.acceptRun(run);
-      void controller.refresh();
-      return "sent";
+      const restore = controller.beginRunSubmission();
+      try {
+        const { run, stopRequested } = await submitConversationMessage(sessionId, {
+          message: body.message, contentParts: body.contentParts, references: body.references,
+          messageSource: body.messageSource, model: body.model ?? undefined,
+          reasoningEffort: body.reasoningEffort ?? undefined,
+          locale: useShellStore.getState().preferences.locale,
+        }, conversationTurnMode(session));
+        if (!stopRequested) controller.acceptRun(run);
+        void controller.refresh();
+        return "sent";
+      } catch (error) { restore(); throw error; }
     },
     async cancelSessionRun(sessionId: string, options?: { includeAgents?: boolean }) {
       assertOwner(sessionId);
       const runId = controller.getSnapshot().session?.activeRunId ?? undefined;
-      if (options) await agentRuntimeApi.cancelSession(sessionId, runId, options);
-      else await agentRuntimeApi.cancelSession(sessionId, runId);
-      await controller.refresh();
+      let targetRunId = runId;
+      const restore = controller.stopRun();
+      try {
+        await cancelSessionRunRequest({ sessionId, runId, options,
+          onTarget: target => { targetRunId = target; controller.fenceStoppedRun(target); },
+          isSuperseded: target => {
+            const activeRunId = controller.getSnapshot().session?.activeRunId;
+            return Boolean(activeRunId && activeRunId !== target);
+          },
+        });
+      } catch (error) {
+        controller.releaseStoppedRun(targetRunId);
+        restore();
+        throw error;
+      } finally {
+        void controller.refresh();
+      }
     },
     async resumeSession(sessionId: string, message?: string) {
       assertOwner(sessionId);
-      const { run } = await agentRuntimeApi.submitRun(sessionId,
-        { message, locale: useShellStore.getState().preferences.locale }, crypto.randomUUID(), "continue");
-      controller.acceptRun(run);
-      void controller.refresh();
+      const restore = controller.beginRunSubmission();
+      try {
+        const { run, stopRequested } = await submitSessionRun(sessionId,
+          { message, locale: useShellStore.getState().preferences.locale }, crypto.randomUUID(), "continue");
+        if (!stopRequested) controller.acceptRun(run);
+        void controller.refresh();
+      } catch (error) { restore(); throw error; }
     },
   };
 }

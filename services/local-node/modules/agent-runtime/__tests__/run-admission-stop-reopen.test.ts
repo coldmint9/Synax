@@ -24,7 +24,7 @@ beforeEach(resetAgentRuntimeFixtures);
 
 function pausedSession() {
   const session = agentSessionRuntime.create(executorInput);
-  store.updateSession(session.id, { status: "paused", activeRunId: null });
+  store.updateSession(session.id, { status: "interrupted", activeRunId: null });
   store.updateSessionMetadata(session.id, { manualStop: STOP });
   return session;
 }

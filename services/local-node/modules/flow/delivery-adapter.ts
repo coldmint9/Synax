@@ -117,7 +117,7 @@ export interface FlowCreateSessionInput {
   workDir?: string;
 }
 
-export type FlowStopMode = "paused" | "interrupted";
+export type FlowStopMode = "interrupted";
 
 export interface FlowSubmitOptions {
   origin: FlowMailOrigin;

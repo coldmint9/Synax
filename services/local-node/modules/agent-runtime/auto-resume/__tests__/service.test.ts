@@ -100,7 +100,7 @@ describe("SessionAutoResumeService", () => {
     const context = harness();
     context.sessions.set("session-running", session("session-running", { status: "running" }));
     context.sessions.set("session-done", session("session-done", { status: "completed" }));
-    context.sessions.set("session-paused", session("session-paused", { status: "paused" }));
+    context.sessions.set("session-paused", session("session-paused", { status: "interrupted" }));
 
     await context.start();
     await context.service.tick();
@@ -277,7 +277,7 @@ describe("SessionAutoResumeService", () => {
     });
 
     context.service.handleSessionPatch("session-1", {
-      status: "paused",
+      status: "interrupted",
       blockedReason: "User requested session stop.",
     });
     expect(context.journal.get("session-1")).toBeUndefined();
@@ -286,11 +286,11 @@ describe("SessionAutoResumeService", () => {
     context.sessions.set(
       "session-1",
       session("session-1", {
-        status: "paused",
+        status: "interrupted",
         sessionMetadata: { manualStop: { at: "2026-10-29T11:58:00.000Z" } },
       }),
     );
-    context.service.handleSessionPatch("session-1", { status: "paused" });
+    context.service.handleSessionPatch("session-1", { status: "interrupted" });
     expect(context.journal.get("session-1")).toBeUndefined();
 
     context.service.handleSessionPatch("session-1", { status: "running" });

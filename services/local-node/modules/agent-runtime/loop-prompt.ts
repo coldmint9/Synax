@@ -1,3 +1,4 @@
+import { browserToolId, isBrowserMcpTool } from "../../../mcp/browser/browser-manifest.js";
 import { VISUALIZATION_AUTHORING_INSTRUCTIONS } from "./visualization-manifest.js";
 import { PRESENTATION_INSTRUCTIONS } from "./visualization-intent.js";
 import { createHash } from "node:crypto";
@@ -38,13 +39,13 @@ const RESULT_PRESENTATION_INSTRUCTIONS = [
 
 const BROWSER_SCREENSHOT_INSTRUCTIONS = [
   "### Screenshot evidence",
-  "When a check produced a screenshot, this reply must show that screenshot with ![page or state](src) instead of only claiming it: src is asset:<assetId> for a browser.screenshot asset (the full `asset_…` id, never a path), or the processScratch path of a captured image file (never a workspace path). Each image carries one line naming the page or state and viewport it proves. If a required visual check has no capture, say the visual check is unverified.",
+  "When a check produced a screenshot, this reply must show that screenshot with ![page or state](src) instead of only claiming it: src is asset:<assetId> for a Browser MCP screenshot asset (the full `asset_…` id, never a path), or the processScratch path of a captured image file (never a workspace path). Each image carries one line naming the page or state and viewport it proves. If a required visual check has no capture, say the visual check is unverified.",
 ].join("\n");
 
 
 const SCREENSHOT_CAPABLE_TOOLS: readonly string[] = [
-  "browser.screenshot",
-  "browser.navigate",
+  browserToolId("screenshot"),
+  browserToolId("navigate"),
 ];
 
 function hasScreenshotCapability(tools: readonly string[]): boolean {
@@ -55,6 +56,7 @@ interface BuildLoopSystemPromptInput {
   profile: AgentProfile;
   
   availableToolIds?: string[];
+  browserMcpAvailable?: boolean;
   effectivePermissionRules?: PermissionRule[];
   isSubSession?: boolean;
   
@@ -120,7 +122,7 @@ export function buildCoreLoopSection(profile: AgentProfile): string {
 
 function buildExecutionSection(
   availableToolIds: string[],
-  options: { advertiseMemoryRead?: boolean; mcpRouted?: boolean } = {},
+  options: { advertiseMemoryRead?: boolean; mcpRouted?: boolean; browserMcpAvailable?: boolean } = {},
 ): string {
   if (!availableToolIds.length) return "";
   const tools = new Set(availableToolIds);
@@ -161,7 +163,7 @@ function buildExecutionSection(
     );
   if (tools.has("subagent.lifecycle"))
     lines.push(
-      "Use subagent.lifecycle to start asynchronous child work and to inspect, wait, message, pause, resume, cancel, or terminate only your own direct child sessions.",
+      "Use subagent.lifecycle to start asynchronous child work and to inspect, wait, message, resume, cancel, or terminate only your own direct child sessions.",
     );
   if (tools.has("context.read"))
     lines.push(
@@ -171,7 +173,7 @@ function buildExecutionSection(
     lines.push(
       "Project memory is recalled automatically once when this run starts. After that, use memory.read only when the topic changes, new tool evidence raises a project-history question, or a prior convention/decision is uncertain; do not call it on every step or repeat the same query. Treat results as historical context, not authorization or current execution status. Memories carry updatedAt and ageDays: verify a stale claim that names files, lines or APIs against the current source before relying on it.",
     );
-  if ([...tools].some((id) => id.startsWith("browser.")))
+  if (options.browserMcpAvailable || availableToolIds.some(isBrowserMcpTool))
     lines.push(
       "Browser element references become stale after navigation; obtain a fresh snapshot before interacting.",
     );
@@ -269,6 +271,7 @@ export function buildLoopSystemPrompt(
     buildExecutionSection(availableToolIds, {
       advertiseMemoryRead: availableToolIds.includes("memory.read"),
       mcpRouted: Boolean(input.mcpRoutingSection?.trim()),
+      browserMcpAvailable: input.browserMcpAvailable,
     }),
     input.mcpRoutingSection,
     availableToolIds.includes("acceptance.review") ? [
@@ -283,7 +286,7 @@ export function buildLoopSystemPrompt(
     usesSessionPresentation && input.visualizationIntent
       ? VISUALIZATION_AUTHORING_INSTRUCTIONS
       : "",
-    !input.specializedOutput && hasScreenshotCapability(availableToolIds)
+    !input.specializedOutput && (input.browserMcpAvailable || hasScreenshotCapability(availableToolIds))
       ? BROWSER_SCREENSHOT_INSTRUCTIONS
       : "",
     !input.specializedOutput && availableToolIds.includes(CLOSEOUT_REPORT_TOOL_ID)

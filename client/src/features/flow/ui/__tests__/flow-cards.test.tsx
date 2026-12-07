@@ -182,6 +182,16 @@ describe("flow cards", () => {
     expect(screen.getByText("正在调整主题色")).toBeTruthy();
   });
 
+  it("stops an active thread without a pause or resume action", async () => {
+    const card: FlowCard = { cardId: "progress:stop", kind: "progress", threadId: "t-stop", revision: 1, state: "open", data: { title: "Stop this run" } };
+    const value = actions();
+    render(withActions(value, <FlowCardView card={card} />));
+    expect(screen.queryByRole("button", { name: "暂停" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "继续" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "停止" }));
+    expect(value.control).toHaveBeenCalledWith("t-stop", "stop");
+  });
+
   it("without a TODO list shows the session's real event points instead of a 0% bar", () => {
     const progress: FlowCard = { cardId: "progress:t2", kind: "progress", threadId: "t2", revision: 1, state: "open", data: { title: "查提示词" } };
     const thread: FlowThread = {

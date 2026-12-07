@@ -122,7 +122,7 @@ beforeEach(() => {
 });
 
 describe("super child waiting outcomes", () => {
-  it.each(["waiting_permission", "waiting_input", "paused"])(
+  it.each(["waiting_permission", "waiting_input"])(
     "preserves persisted %s instead of forwarding the folded failure",
     async (status) => {
       runtime.readResult.mockReturnValue({

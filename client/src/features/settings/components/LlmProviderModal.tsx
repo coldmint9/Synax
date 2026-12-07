@@ -21,10 +21,6 @@ import { LoadingIcon } from "@/shared/ui/ui/LoadingIcon";
 import {
   ALL_REASONING_EFFORTS,
   API_FORMAT_OPTIONS,
-  CC_SWITCH_GATEWAY_ID,
-  CC_SWITCH_CHATGPT_GATEWAY_ID,
-  CC_SWITCH_GATEWAY_KEY,
-  CC_SWITCH_GATEWAY_URL,
   REASONING_EFFORT_LABELS,
   applyProtocolDefaults,
   configuredModelList,
@@ -64,7 +60,6 @@ export function LlmProviderModal({
 }: LlmProviderModalProps) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const ccSwitchChatGpt = initialDraft.id === CC_SWITCH_CHATGPT_GATEWAY_ID;
   const [draft, setDraft] = useState<ApiProviderDraft>(() => ({
     ...initialDraft,
     reasoningEfforts: parseReasoningEfforts(initialDraft.reasoningEfforts),
@@ -97,7 +92,6 @@ export function LlmProviderModal({
     attempted
       ? errors.find((error) => error.field === field)?.message
       : undefined;
-  const usingGateway = draft.connectionMode === "gateway";
   const title = `${draft.label.trim() || initialDraft.label} ${zh ? "配置" : "settings"}`;
 
   function changeConnection(patch: Partial<ApiProviderDraft>) {
@@ -113,7 +107,6 @@ export function LlmProviderModal({
       savingRef.current
     )
       return;
-    if (draft.id === CC_SWITCH_GATEWAY_ID || ccSwitchChatGpt) return;
     if (errors.some(({ field }) => field === "apiKey" || field === "baseUrl"))
       return;
     setDiscovery({ status: "loading" });
@@ -205,25 +198,13 @@ export function LlmProviderModal({
                 className={"grid gap-4 sm:grid-cols-2"}
               >
                   <Field invalid={!!fieldError("baseUrl")}>
-                    <Label>
-                      {usingGateway
-                        ? zh
-                          ? "Gateway 地址"
-                          : "Gateway URL"
-                        : zh
-                          ? "服务地址"
-                          : "Service URL"}
-                    </Label>
+                    <Label>{zh ? "服务地址" : "Service URL"}</Label>
                     <Input
                       ref={addressRef}
                       autoFocus
                       type="url"
                       value={draft.baseUrl}
-                      placeholder={
-                        usingGateway
-                          ? CC_SWITCH_GATEWAY_URL
-                          : "https://api.example.com/v1"
-                      }
+                      placeholder="https://api.example.com/v1"
                       onChange={(event) =>
                         changeConnection({ baseUrl: event.currentTarget.value })
                       }
@@ -233,15 +214,7 @@ export function LlmProviderModal({
                     )}
                   </Field>
                 <Field invalid={!!fieldError("apiKey")}>
-                  <Label>
-                    {ccSwitchChatGpt
-                      ? zh
-                        ? "CC Switch 网关令牌"
-                        : "CC Switch gateway token"
-                      : usingGateway
-                        ? "Gateway API Key"
-                        : "API Key"}
-                  </Label>
+                  <Label>API Key</Label>
                   <Input
                     ref={keyRef}
                     type="password"
@@ -262,15 +235,6 @@ export function LlmProviderModal({
                   {fieldError("apiKey") && (
                     <FieldError>{fieldError("apiKey")}</FieldError>
                   )}
-                  {ccSwitchChatGpt &&
-                    !draft.apiKeyMasked &&
-                    !fieldError("apiKey") && (
-                      <Description>
-                        {zh
-                          ? "来自 CC Switch 的 Claude Desktop 模型映射。"
-                          : "From Claude Desktop model mapping in CC Switch."}
-                      </Description>
-                    )}
                 </Field>
               </div>
               <ProviderModelPicker
@@ -315,67 +279,29 @@ export function LlmProviderModal({
                           }
                         />
                       </Field>
-                      {!ccSwitchChatGpt && (
+                      <div className="space-y-2">
                         <SettingsSelect
-                          label={zh ? "连接方式" : "Connection"}
-                          selectedKey={draft.connectionMode ?? "direct"}
-                          options={[
-                            { key: "direct", label: zh ? "直连" : "Direct" },
-                            { key: "gateway", label: "Gateway" },
-                          ]}
+                          label={zh ? "API 协议" : "API protocol"}
+                          selectedKey={draft.format}
+                          options={API_FORMAT_OPTIONS}
                           onSelectionChange={(value) => {
-                            if (value === "gateway") {
-                              changeConnection({
-                                connectionMode: "gateway",
-                                format: "anthropic",
-                                baseUrl: CC_SWITCH_GATEWAY_URL,
-                                apiKey: CC_SWITCH_GATEWAY_KEY,
-                                apiKeyMasked: "",
-                              });
-                            } else if (value === "direct") {
-                              changeConnection({
-                                connectionMode: "direct",
-                                baseUrl:
-                                  draft.baseUrl === CC_SWITCH_GATEWAY_URL
-                                    ? ""
-                                    : draft.baseUrl,
-                                apiKey:
-                                  draft.apiKey === CC_SWITCH_GATEWAY_KEY
-                                    ? ""
-                                    : draft.apiKey,
-                                apiKeyMasked: usingGateway
-                                  ? ""
-                                  : draft.apiKeyMasked,
-                              });
-                            }
+                            if (value)
+                              changeConnection(
+                                applyProtocolDefaults(
+                                  draft,
+                                  value as ApiFormat,
+                                ),
+                              );
                           }}
                         />
-                      )}
-                      {!ccSwitchChatGpt && (
-                        <div className="space-y-2">
-                          <SettingsSelect
-                            label={zh ? "API 协议" : "API protocol"}
-                            selectedKey={draft.format}
-                            options={API_FORMAT_OPTIONS}
-                            onSelectionChange={(value) => {
-                              if (value)
-                                changeConnection(
-                                  applyProtocolDefaults(
-                                    draft,
-                                    value as ApiFormat,
-                                  ),
-                                );
-                            }}
-                          />
-                          {draft.format === "jev" && (
-                            <Description>
-                              {zh
-                                ? "OpenRouter 使用 https://openrouter.ai/api 和 System One 模型（如 jev-latest）。"
-                                : "For OpenRouter, use https://openrouter.ai/api and a System One model such as jev-latest."}
-                            </Description>
-                          )}
-                        </div>
-                      )}
+                        {draft.format === "jev" && (
+                          <Description>
+                            {zh
+                              ? "OpenRouter 使用 https://openrouter.ai/api 和 System One 模型（如 jev-latest）。"
+                              : "For OpenRouter, use https://openrouter.ai/api and a System One model such as jev-latest."}
+                          </Description>
+                        )}
+                      </div>
                       <Field invalid={!!fieldError("maxOutputTokens")}>
                         <Label>
                           {zh ? "输出上限（tokens）" : "Output limit (tokens)"}

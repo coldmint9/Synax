@@ -55,7 +55,7 @@ async function stopConversation(sessionId: string, reason: string): Promise<void
   
   await agentRuntimeStore.hydrateSessionSummary(sessionId, true).catch(() => undefined);
   const shutdown = async () => {
-    await runtimeSessionControl.stopSessionAuthoritative(sessionId, "paused", reason);
+    await runtimeSessionControl.stopSessionAuthoritative(sessionId, "interrupted", reason);
     invalidateSessionEnvironment(sessionId);
   };
   try {

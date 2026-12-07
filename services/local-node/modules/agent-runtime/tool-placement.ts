@@ -1,3 +1,4 @@
+import { BROWSER_TOOLS, browserToolId } from "../../../mcp/browser/browser-manifest.js";
 import { synaxDeployment, type SynaxDeployment } from "../../infrastructure/runtime/env.js";
 
 import {
@@ -73,17 +74,7 @@ export const TOOL_PLACEMENTS: Readonly<Record<string, ToolPlacementSpec>> = {
   "worktree.select": kernel(),
 
   
-  "browser.click": host(),
-  "browser.close": host(),
-  "browser.console": host(),
-  "browser.evaluate": host(),
-  "browser.navigate": host(),
-  "browser.network": host(),
-  "browser.screenshot": host(),
-  "browser.serve": host(),
-  "browser.snapshot": host(),
-  "browser.type": host(),
-  "browser.wait": host(),
+  ...Object.fromEntries(BROWSER_TOOLS.map(({ name }) => [browserToolId(name), authority()])),
   
   
   "command.manage": host(),
@@ -209,6 +200,7 @@ export const LOCAL_GATEWAY_DEFAULT_TOOL_IDS: readonly string[] = Object.freeze(
 
 
 export const READ_ONLY_AUTHORITY_TOOL_IDS: ReadonlySet<string> = new Set([
+  ...BROWSER_TOOLS.filter(({ annotations }) => annotations?.readOnlyHint).map(({ name }) => browserToolId(name)),
   "acceptance.review",
   "agent.discover",
   "agent.execute",
@@ -292,7 +284,10 @@ export const PLACEMENT_PREFIXES: ReadonlyArray<{ prefix: string; spec: ToolPlace
 export const CONDITIONAL_TOOL_IDS: ReadonlySet<string> = new Set(["file.generate", "python.run"]);
 
 
-export const PROVIDER_TOOL_IDS: ReadonlySet<string> = new Set(["computer.use"]);
+export const PROVIDER_TOOL_IDS: ReadonlySet<string> = new Set([
+  "computer.use",
+  ...BROWSER_TOOLS.map(({ name }) => browserToolId(name)),
+]);
 
 
 

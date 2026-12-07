@@ -38,7 +38,6 @@ const TABLE: Record<FlowThreadStatus, Row> = {
   queued: { active: true, needsYou: false, display: "queued", bucket: "run", zh: "排队中", en: "Queued" },
   waiting: { active: true, needsYou: true, display: "wait", bucket: "need", zh: "等你处理", en: "Needs you" },
   blocked: { active: true, needsYou: true, display: "blocked", bucket: "need", zh: "送达失败", en: "Delivery failed" },
-  paused: { active: true, needsYou: false, display: "paused", bucket: "run", zh: "已暂停", en: "Paused" },
   completed: { active: false, needsYou: false, display: "done", bucket: "done", zh: "已完成", en: "Done" },
   failed: { active: false, needsYou: false, display: "stopped", bucket: "done", zh: "失败", en: "Failed" },
   stopped: { active: false, needsYou: false, display: "stopped", bucket: "done", zh: "已停止", en: "Stopped" },
@@ -65,16 +64,16 @@ describe("thread status table", () => {
     expect(t("en", key)).toBe(row.en);
   });
 
-  it("does not present a queued thread as paused or a blocked thread as stopped", () => {
-    expect(flowThreadState("queued").display).not.toBe(flowThreadState("paused").display);
-    expect(t("zh", FLOW_STATUS_LABEL.queued)).not.toBe(t("zh", FLOW_STATUS_LABEL.paused));
+  it("keeps queued and blocked distinct from stopped", () => {
+    expect(flowThreadState("queued").display).not.toBe(flowThreadState("stopped").display);
+    expect(t("zh", FLOW_STATUS_LABEL.queued)).not.toBe(t("zh", FLOW_STATUS_LABEL.stopped));
     expect(flowThreadState("blocked").display).not.toBe(flowThreadState("stopped").display);
     expect(t("zh", FLOW_STATUS_LABEL.blocked)).not.toBe(t("zh", FLOW_STATUS_LABEL.stopped));
   });
 
   it("counts the same statuses the server counts as 在办 and 等你处理", () => {
     
-    expect(FLOW_THREAD_STATUSES.filter((s) => flowThreadState(s).active)).toEqual(["blocked", "waiting", "paused", "running", "queued"]);
+    expect(FLOW_THREAD_STATUSES.filter((s) => flowThreadState(s).active)).toEqual(["blocked", "waiting", "running", "queued"]);
     expect(FLOW_THREAD_STATUSES.filter((s) => flowThreadState(s).needsYou)).toEqual(["blocked", "waiting"]);
   });
 
@@ -100,9 +99,9 @@ describe("flowThreadCounts", () => {
   it("counts one thread per status the way the headers and stats read them", () => {
     const counts = flowThreadCounts(FLOW_THREAD_STATUSES.map((s, i) => thread(`t${i}`, s)));
     expect(counts).toEqual({
-      active: 5,
+      active: 4,
       needsYou: 2,
-      running: 3,
+      running: 2,
       ended: 3,
       completed: 1,
     });
@@ -130,7 +129,7 @@ describe("flowMemberLoad", () => {
 
   it("takes the newest thread inside one rank, whichever order they arrive in", () => {
     const older = thread("t1", "queued", "a1", "2026-11-12T01:00:00.000Z");
-    const newer = thread("t2", "paused", "a1", "2026-11-12T06:00:00.000Z");
+    const newer = thread("t2", "queued", "a1", "2026-11-12T06:00:00.000Z");
     expect(flowMemberLoad([older, newer], "a1").focus?.id).toBe("t2");
     expect(flowMemberLoad([newer, older], "a1").focus?.id).toBe("t2");
   });

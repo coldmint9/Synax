@@ -9,6 +9,7 @@ import { editInputPath } from "./tools/edit-apply.js";
 import { permissionPolicy, resolvePermissionDecision, type PermissionRequestInput } from "./permission-policy.js";
 import { profileCanUseTool } from "./tool-mount-policy.js";
 import { activeTurnReferences, effectiveTurnMcpIds } from "./turn-reference-state.js";
+import { isDefaultWorkflowSkillId } from "./default-workflow-skill.js";
 import { isInteractiveSideChat, SUBAGENT_LIFECYCLE_METADATA_KEY } from "./side-chat-contract.js";
 import { reviewShellText, type PathCheck } from "./command-review.js";
 
@@ -199,7 +200,10 @@ export function assertSubagentToolAllowed(session: AgentSession, tool: Registere
     throw new AgentPermissionError(interactive ? "Parent permissions do not authorize this operation." : "Parent permissions no longer authorize this operation. Return the blocker to the primary agent.");
   if (saved.profile.writeScope && (tool.id === "bash" || tool.id === "verification.run"))
     assertShellWritesWithinScope(saved, session.id, tool.id, args);
-  if (tool.id === "skill.load" && (!session.skillIds.includes((args as { skillId: string }).skillId) ||
+  // The default workflow skill is assigned to every session by the runtime
+  // itself, so a child never needs it added to the delegation's skill list.
+  if (tool.id === "skill.load" && !isDefaultWorkflowSkillId((args as { skillId: string }).skillId) &&
+      (!session.skillIds.includes((args as { skillId: string }).skillId) ||
       ![...parent.skillIds, ...(activeTurnReferences(parent.id)?.skillIds ?? [])].includes((args as { skillId: string }).skillId)))
     throw new AgentPermissionError("Skill is outside the subagent assignment.");
   if (!saved.profile.writeScope || !files.has(tool.id)) return;

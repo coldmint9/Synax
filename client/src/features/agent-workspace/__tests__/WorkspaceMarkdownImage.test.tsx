@@ -114,7 +114,7 @@ it("recovers a screenshot whose runtime id was wrapped in a made-up path", async
   
   const id = "asset_2e5b537217164493a2c6e838b39e135b";
   render(<TranscriptSessionProvider sessionId="session-1" workspacePath="/repo">
-    <SessionMarkdown content={`![分支下拉列表](/Users/mint/.synax-assets/${id})`} />
+    <SessionMarkdown content={`![分支下拉列表](/Users/developer/.synax-assets/${id})`} />
   </TranscriptSessionProvider>);
   expect(await screen.findByRole("img", { name: "分支下拉列表" })).toHaveAttribute("src", "blob:test/image");
   expect(readAsset).toHaveBeenCalledWith(id);
@@ -128,9 +128,9 @@ describe("runtime asset id detection", () => {
   it("accepts the scheme, a bare id, and an id wrapped in a path", () => {
     expect(runtimeAssetId(`asset:${id}`)).toBe(id);
     expect(runtimeAssetId(id)).toBe(id);
-    expect(runtimeAssetId(`/Users/mint/.synax-assets/${id}`)).toBe(id);
-    expect(runtimeAssetId(`file:///Users/mint/.synax-assets/${id}`)).toBe(id);
-    expect(runtimeAssetId(`C:\\Users\\mint\\.synax-assets\\${id}`)).toBe(id);
+    expect(runtimeAssetId(`/Users/developer/.synax-assets/${id}`)).toBe(id);
+    expect(runtimeAssetId(`file:///Users/developer/.synax-assets/${id}`)).toBe(id);
+    expect(runtimeAssetId(`C:\\Users\\developer\\.synax-assets\\${id}`)).toBe(id);
   });
 
   it("restores the prefix and dashes a reply dropped from the id", () => {

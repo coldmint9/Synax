@@ -81,8 +81,8 @@ it("validates a draft without saving it, and can validate a saved credential", a
     .mockImplementation(async () =>
       Response.json({
         id: 1,
-        username: "mint",
-        name: "Mint",
+        username: "developer",
+        name: "Developer",
         email: "private@example.test",
       }),
     );
@@ -98,12 +98,12 @@ it("validates a draft without saving it, and can validate a saved credential", a
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({
     host: "gitlab.com",
-    username: "mint",
-    name: "Mint",
+    username: "developer",
+    name: "Developer",
   });
   expect(
     await (await validate({ host: "https://GitLab.com/group/app", token: "draft-token" })).json(),
-  ).toEqual({ host: "gitlab.com", username: "mint", name: "Mint" });
+  ).toEqual({ host: "gitlab.com", username: "developer", name: "Developer" });
   expect(getGitLabTokenForHost("gitlab.com")).toBeUndefined();
   await save([{ host: "gitlab.com", token: "saved-token" }]);
   expect((await validate({ host: "gitlab.com" })).status).toBe(200);

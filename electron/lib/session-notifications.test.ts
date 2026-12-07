@@ -330,7 +330,7 @@ describe("native session notifications", () => {
     expect(window.webContents.send).not.toHaveBeenCalled();
   });
 
-  it.each(["completed", "failed", "input", "approval", "paused", "interrupted", "cancelled"] as const)(
+  it.each(["completed", "failed", "input", "approval", "interrupted", "cancelled"] as const)(
     "accepts a %s notice for every suspended or settled state",
     (kind) => {
       const window = win();
@@ -344,6 +344,13 @@ describe("native session notifications", () => {
       expect(mocks.notices).toHaveLength(1);
     },
   );
+  it("rejects retired paused notifications", () => {
+    const window = win();
+    const service = new SessionNotifications(() => window as any, async () => window as any, "/icon.png");
+    service.setEnabled(true);
+    expect(service.show({ ...payload, kind: "paused" })).toBe(false);
+    expect(mocks.notices).toHaveLength(0);
+  });
   it("delivers with no window at all and recreates it when the notice is clicked", async () => {
     const reopened = win();
     const ensure = vi.fn(async () => reopened as any);

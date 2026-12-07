@@ -92,22 +92,23 @@ MCP readOnlyHint 不是安全保证；管理员须逐项验证服务器行为。
 | `media.cancel` | 同上；取消已有 job，不创建新 job；终态行为由 jobs 模块决定 | 补 job 来源/归属，保留不重提交说明 | tools/media-jobs.ts、modules/media/jobs.ts |
 | `media.list` | 仅当前会话；limit 默认 50、有效上限 100，合法超额请求收敛 | 保留会话范围，提示返回 jobId 可用于查询/取消 | tools/media-jobs.ts、modules/media/jobs.ts |
 
-## 浏览器
+## Browser MCP
 
-以下工具均为严格参数对象，只接受列出的字段。ref 必须使用最近快照中的 eN/fNeN；页面变化后重新获取。可见会话、标签页与捕获缓冲都属于本次浏览器会话。
+内置 MCP 服务 `builtin-synax-browser` 提供以下操作。通过 `mcp.invoke` 传入完整 ID，例如 `mcp.builtin-synax-browser.navigate`。已有会话可用 `mcp.enable` 挂载该服务。标签页、捕获缓冲和本地预览随 MCP 会话释放。页面变化后用最新快照中的 `eN` 或 `fNeN` 引用。
 
-| 工具 | 实际约束/行为 | 处理 | 依据 |
-| --- | --- | --- | --- |
-| `browser.navigate` | url 为 http(s)；url/pageSeq 至少一个；url 分支优先且忽略 pageSeq；newTab 只作用于 URL 导航；headless 只首次启动生效 | 明确条件必填与优先级，不错误描述为 schema 二选一拒绝 | tools/browser/browser-tools.ts、browser-session.ts |
-| `browser.snapshot` | 可选已有 pageSeq；depth 1–30；返回当前页面快照 | 保留，字段说明与实际选择行为一致 | tools/browser/browser-tools.ts |
-| `browser.click` | 合法且当前仍可定位的 ref；left/right、doubleClick；snapshot 默认 true | 保留已有新鲜引用和导航后重取快照说明 | tools/browser/browser-tools.ts |
-| `browser.type` | 合法 ref，text 最多 10000；填入替换原内容，可 submit；snapshot 默认 true | 保留，已有字段说明覆盖替换/提交行为 | tools/browser/browser-tools.ts |
-| `browser.screenshot` | ref 可选；fullPage 默认 false；filename 为资产名提示而非文件写路径 | 保留，参数与资产返回行为一致 | tools/browser/browser-tools.ts |
-| `browser.console` | kind 枚举；sinceSeq 正整数；limit 1–200 默认 50；最近 600 条捕获 | 保留，已有说明覆盖缓冲、异常与增量 cursor | tools/browser/browser-tools.ts |
-| `browser.network` | seq 分支优先于 filter/sinceSeq/limit；seq 必须在当前捕获缓冲，最近 400 条；响应文本最多 50000 字符 | 补优先级、ID 来源与旧 ID 失效提示 | tools/browser/browser-tools.ts |
-| `browser.evaluate` | expression 1–20000；有 ref 时 expression 为作用于元素的函数；输出须可序列化 | 保留已有窗口/元素两种表达式示例和 origin/cookies 限制 | tools/browser/browser-tools.ts |
-| `browser.wait` | text/selector/timeMs 恰选一；timeout 1–30s 默认 10s；固定 delay 时不用 timeout | 保留已有 exactly-one 说明；契约测试验证非法组合仍拒绝 | tools/browser/browser-tools.ts |
-| `browser.close` | scope 默认 browser；pageSeq 仅 scope=tab 时使用，默认当前页 | 保留，字段已说明作用域 | tools/browser/browser-tools.ts |
+| MCP 工具名 | 参数和行为 |
+| --- | --- |
+| `navigate` | 传入 HTTP(S) `url` 或已有的 `pageSeq`。`url` 优先。`newTab` 仅用于 URL 导航。`headless` 仅在首次启动时生效。 |
+| `serve` | 在本机回环地址发布工作区内的目录，返回 HTTP 地址。仅接受 GET 和 HEAD。 |
+| `snapshot` | 返回当前页或 `pageSeq` 指定页面的快照。`depth` 为 1–30。 |
+| `click` | 使用最新快照中的 `ref`。`button` 可取 `left` 或 `right`。支持 `doubleClick`。`snapshot` 默认开启。 |
+| `type` | 替换 `ref` 对应字段的内容，最多 10000 字符。`submit` 可在填写后按 Enter。`snapshot` 默认开启。 |
+| `screenshot` | 返回 JPEG 图像。Synax 将图像保存为会话资产。`ref` 和建议的 `filename` 可选。`fullPage` 默认关闭。 |
+| `console` | 读取最近 600 条捕获中的日志。可用 `kind`、`sinceSeq` 和 `limit` 筛选，默认返回 50 条。 |
+| `network` | 读取最近 400 条网络记录。`seq` 优先于筛选参数，按该记录返回最多 50000 字符的响应正文。 |
+| `evaluate` | 在当前页执行 JavaScript 并返回可序列化结果。传入 `ref` 时，`expression` 应为接收元素的函数。 |
+| `wait` | 从 `text`、`selector` 和 `timeMs` 中选一项。文本或选择器默认等待 10 秒，可配置为 1–30 秒。 |
+| `close` | 默认关闭整个会话的浏览器和本地预览。`scope: "tab"` 只关闭指定标签页或当前标签页。 |
 
 ## 委派、技能与会话控制
 
@@ -213,7 +214,7 @@ MCP 配置只有一份全局清单（内置服务器由配置读取时合并，�
 | 服务器 | 启动与配置 |
 | --- | --- |
 | `builtin-serena` | 默认启用；应用启动后后台执行 `uvx --from serena-agent==2.1.0 serena --version` 预热固定版本，准备期间标记 `preparing` 且暂不挂载，完成后下一次配置读取自动启用；安装失败返回不可用原因，下次启动重试。通过 `uvx`（或 `uv tool run`）启动 `serena start-mcp-server`，参数含 `--project ${workspaceFolder}`、`--context ide`、`--agent-interface tools`，关闭 web dashboard 并设 `--tool-timeout 235`；子进程环境仅 `UV_HTTP_TIMEOUT=120`、`NO_COLOR=1`；缺少 uv 时返回不可用原因；默认 240s 启动 / 300s 调用超时；`SYNAX_MCP_PREFETCH=0` 可关闭后台预热 |
-| `builtin-alibabacloud-sls` | 通过 `uvx` 固定 `alibabacloud-sls-mcp-proxy==0.3.5`，`--profile` 取 `SYNAX_SLS_PROFILE` 或 `default`；缺少 uv 时返回不可用原因；默认 60s 启动 / 90s 调用超时 |
+| `builtin-synax-terminal-use` | 通过内置脚本提供终端工具，按会话启动；默认 20s 启动 / 130s 调用超时 |
 
 ## 注册范围的排除项
 

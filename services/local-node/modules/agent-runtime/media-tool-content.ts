@@ -44,6 +44,7 @@ export async function importToolContent(
         resource?.mimeType ??
         "application/octet-stream";
       const filename =
+        (typeof p._meta?.["synax/filename"] === "string" ? p._meta["synax/filename"] : undefined) ??
         p.name ??
         `tool-${parts.length}.${({
           "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp",

@@ -149,9 +149,8 @@ describe("sessionComposerState", () => {
     expect(patchAgentSession(makeSession(), { status }).status).toBe(expected);
   });
 
-  it("offers the one-click resume control for failed, interrupted and paused sessions", () => {
+  it("offers retry for failures and unexpected interruptions", () => {
     expect(isSessionResumable(makeSession({ status: "interrupted" }))).toBe(true);
-    expect(isSessionResumable(makeSession({ status: "paused" }))).toBe(true);
     
     expect(isSessionResumable(makeSession({ status: "failed" }))).toBe(true);
     expect(isSessionResumable(makeSession({ status: "completed" }))).toBe(false);
@@ -179,15 +178,21 @@ describe("sessionComposerState", () => {
     ).toBe("completed");
   });
 
-  it("keeps a paused patch paused so the resume control survives", () => {
-    expect(patchAgentSession(makeSession(), { status: "paused" }).status).toBe(
-      "paused",
-    );
-    expect(
-      patchAgentSession(makeSession({ profileId: "explorer" }), {
-        status: "paused",
-      } as Partial<AgentSession>).status,
-    ).toBe("paused");
+  it("normalizes a legacy pause to a stopped run for every profile", () => {
+    const legacy = { status: "paused" } as unknown as Partial<AgentSession>;
+    for (const profileId of ["synax", "explorer"]) {
+      expect(patchAgentSession(makeSession({ profileId }), legacy)).toMatchObject({
+        status: "interrupted", activeRunId: null, pendingResumeToken: null,
+      });
+    }
+  });
+
+  it("returns to normal send after a user stop", () => {
+    const stopped = makeSession({ status: "interrupted", sessionMetadata: {
+      manualStop: { at: "2026-12-07T00:00:00Z", reason: "Stopped by user." },
+    } });
+    expect(isSessionComposerLocked(stopped)).toBe(false);
+    expect(isSessionResumable(stopped)).toBe(false);
   });
 
   it("detects pending permissions only for the selected session", () => {

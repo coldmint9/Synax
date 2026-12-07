@@ -119,7 +119,7 @@ describe("sessionBackgroundAlive", () => {
   });
 
   it("keeps a winding-down run alive while a child still works", () => {
-    const runs = [graph({ phase: "stopped" }, [node("paused")])];
+    const runs = [graph({ phase: "stopped" }, [node("running")])];
     expect(sessionBackgroundAlive(session({ sessionMetadata: workspace(runs) }))).toBe(true);
   });
 
@@ -192,7 +192,6 @@ describe("sessionBackgroundOnly", () => {
     for (const status of [
       "waiting_input",
       "waiting_permission",
-      "paused",
       "interrupted",
       "failed",
       "cancelled",
@@ -272,7 +271,6 @@ describe("sessionBackgroundOnly", () => {
     for (const status of [
       "waiting_input",
       "waiting_permission",
-      "paused",
       "interrupted",
       "failed",
     ] as const) {

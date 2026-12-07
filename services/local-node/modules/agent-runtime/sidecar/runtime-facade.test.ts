@@ -16,9 +16,8 @@ it.each([
   "running",
   "waiting_permission",
   "waiting_input",
-  "paused",
-  "cancelled",
   "interrupted",
+  "cancelled",
   "completed",
   "failed",
 ])(
@@ -86,10 +85,10 @@ it("reads fresh record state on every batch and renegotiates for a replacement c
   });
   const facade = new RuntimeFacade(() => client);
   expect((await facade.authoritativeRecordState("s")).updatedAt).toBe("first");
-  state.status = "paused";
+  state.status = "interrupted";
   state.updatedAt = "second";
   expect(await facade.authoritativeRecordState("s")).toMatchObject({
-    status: "paused",
+    status: "interrupted",
     updatedAt: "second",
   });
   expect(recordState).toHaveBeenCalledTimes(2);
@@ -99,7 +98,7 @@ it("reads fresh record state on every batch and renegotiates for a replacement c
     uiSnapshot,
   });
   expect(await facade.authoritativeRecordState("s")).toMatchObject({
-    status: "paused",
+    status: "interrupted",
     updatedAt: "second",
   });
   expect(recordState).toHaveBeenCalledTimes(2);
@@ -618,10 +617,10 @@ it('stops an unserviceable session through the status patch when its projection 
     isSessionUnavailable: vi.fn(() => true),
   });
   const facade = new RuntimeFacade(() => client);
-  await facade.stopSessionAuthoritative('broken', 'paused', 'User requested session stop.');
+  await facade.stopSessionAuthoritative('broken', 'interrupted', 'User requested session stop.');
   expect(controlCommand).toHaveBeenCalledWith(expect.objectContaining({
     sessionId: 'broken', operation: 'session_patch',
-    payload: expect.objectContaining({ patch: expect.objectContaining({ status: 'paused' }) }),
+    payload: expect.objectContaining({ patch: expect.objectContaining({ status: 'interrupted' }) }),
   }));
   expect(hydrate).toHaveBeenCalledWith('broken', true);
 });
@@ -1044,4 +1043,19 @@ it('answers a non-session scope locally instead of asking the runtime', async ()
   await expect(facade.uiSnapshotAuthoritative('asset:asset_abc')).rejects.toMatchObject({ code: 'PROJECTION_MISSING' });
   expect(await facade.uiSnapshotIfPresent('asset:asset_abc')).toBeNull();
   expect(uiSnapshot).not.toHaveBeenCalled();
+});
+
+it('leaves a newer run untouched when a stopped run finalizer arrives late', async () => {
+  const controlCommand = vi.fn();
+  const client = remote({
+    uiSnapshot: vi.fn(async () => encode({
+      ...snapshot, session: { ...snapshot.session, status: 'running', activeRunId: 'new-run' },
+      run: { id: 'new-run', sessionId: 's', status: 'running' },
+    })),
+    snapshot: vi.fn(async () => ({ epoch: 2, revision: 1, activeRunId: 'new-run' })),
+    controlCommand,
+  });
+  const facade = new RuntimeFacade(() => client);
+  await facade.stopSessionAuthoritative('s', 'interrupted', 'Stopped by user.', 'old-run');
+  expect(controlCommand).not.toHaveBeenCalled();
 });

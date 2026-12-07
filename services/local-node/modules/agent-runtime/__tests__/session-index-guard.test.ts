@@ -28,7 +28,7 @@ function session(id: string, overrides: Partial<AgentSession> = {}): AgentSessio
     childSessionIds: [],
     nodeId: null,
     profileId: 'planner',
-    status: 'paused',
+    status: 'interrupted',
     title: null,
     prompt: 'Prompt',
     contextSnapshotId: null,

@@ -1,3 +1,4 @@
+import { BROWSER_TOOLS } from "../../../../mcp/browser/browser-manifest.js";
 import fs from 'node:fs';
 import { asSchema } from "../../../infrastructure/llm-runtime/tool-schema.js";
 import { describe, expect, it } from 'vitest';
@@ -90,7 +91,7 @@ describe('model-visible builtin tool contracts', () => {
     }
   });
 
-  it('documents non-exportable media and browser argument conditions', async () => {
+  it('documents non-exportable media argument conditions', async () => {
     const media = await definition('media.read');
     expect(media.description).toContain('exactly one');
     expect(media.description).toContain('100 MiB');
@@ -102,13 +103,15 @@ describe('model-visible builtin tool contracts', () => {
     expect(mediaSchema.safeParse({ assetId: 'asset_id', path: 'image.png' }).success).toBe(false);
     expect(mediaSchema.safeParse({ assetId: 'asset_id', offset: 100_000, limit: 100_000 }).success).toBe(true);
     expect(mediaSchema.safeParse({ assetId: 'asset_id', assetOnly: true, offset: 0 }).success).toBe(false);
-    expect((await definition('browser.navigate')).description).toContain('url takes precedence');
-    expect((await definition('browser.network')).description).toContain('seq takes precedence');
-    expect((await definition('browser.wait')).description).toContain('exactly one');
-    const waitSchema = toolRegistry.get('browser.wait').inputSchema!;
-    expect(waitSchema.safeParse({ text: 'Ready' }).success).toBe(true);
-    expect(waitSchema.safeParse({}).success).toBe(false);
-    expect(waitSchema.safeParse({ text: 'Ready', selector: 'button' }).success).toBe(false);
+  });
+
+  it('publishes Browser contracts through MCP and excludes the old built-in ids', () => {
+    const tools = new Map(BROWSER_TOOLS.map((tool) => [tool.name, tool]));
+    expect(tools.get('navigate')?.description).toContain('url takes precedence');
+    expect(tools.get('network')?.description).toContain('seq takes precedence');
+    expect(tools.get('wait')?.description).toContain('exactly one');
+    for (const { name } of BROWSER_TOOLS)
+      expect(() => toolRegistry.get(`browser.${name}`)).toThrow();
   });
 
   it('exposes question and plan dependency constraints omitted by JSON Schema', async () => {
@@ -217,7 +220,7 @@ describe('model-visible builtin tool contracts', () => {
       { action: 'inspect', childSessionId: 'child' },
       { action: 'wait', childSessionId: 'child', timeoutMs: 1_000 },
       { action: 'message', childSessionId: 'child', message: 'Continue' },
-      { action: 'pause', childSessionId: 'child', reason: 'User asked to pause' },
+      { action: 'terminate', childSessionId: 'child', reason: 'User asked to stop' },
     ])
       expect(schema.safeParse(input).success, JSON.stringify(input)).toBe(true);
     for (const input of [

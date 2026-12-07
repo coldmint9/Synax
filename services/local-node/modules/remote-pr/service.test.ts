@@ -80,7 +80,7 @@ beforeEach(() => {
     baseSha: base,
     mergeable: true,
     mergeStatus: "clean",
-    author: "mint",
+    author: "developer",
     checks: [{ name: "unit", status: "passed" }],
     sameRepository: true,
     updatedAt: "",

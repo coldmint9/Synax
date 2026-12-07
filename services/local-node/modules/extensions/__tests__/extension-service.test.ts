@@ -83,7 +83,7 @@ function installedBuiltin() {
     id: SERENA_MCP_ID,
     kind: "mcp" as const,
     name: "serena",
-    description: "Company code knowledge base",
+    description: "Workspace symbol search",
     sourceId: "builtin",
     installed: true,
     enabled: true,

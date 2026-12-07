@@ -146,7 +146,7 @@ export function WorkspaceProjectSwitcher({ sessionId, projectId, repositories, s
   const sessionIdRef = useRef(sessionId);
   sessionIdRef.current = sessionId;
   const session = useAgentSessionStore(state => state.sessions.find(item => item.id === sessionId));
-  const running = Boolean(session?.activeRunId || (session && ['running', 'waiting_permission', 'waiting_input', 'paused'].includes(session.status)));
+  const running = Boolean(session?.activeRunId || (session && ['running', 'waiting_permission', 'waiting_input'].includes(session.status)));
   const backend = session?.sessionMetadata?.backend as { userWorktrees?: Record<string, { path: string }>; rootWorktrees?: Record<string, { path: string }>; workDir?: string; executionRootId?: string; workspaceBindingRevision?: number } | undefined;
   const firstRootId = repositories[0]?.rootId;
   const executionRootId = backend?.executionRootId ?? firstRootId;

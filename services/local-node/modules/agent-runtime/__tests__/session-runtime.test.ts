@@ -257,14 +257,14 @@ describe("agentSessionRuntime", () => {
     }
   });
 
-  it("stops a session and leaves it resumable", () => {
+  it("ends a stopped run and preserves its transcript", () => {
     const session = agentSessionRuntime.create(executorInput);
     const stopped = agentSessionRuntime.cancel(session.id);
 
-    expect(stopped.status).toBe("paused");
+    expect(stopped.status).toBe("interrupted");
     expect(stopped.activeRunId).toBeNull();
     expect(stopped.pendingResumeToken).toBeNull();
-    expect(stopped.completedAt).toBeNull();
+    expect(stopped.completedAt).not.toBeNull();
     expect(
       agentRuntimeStore.listEvents(session.id).map((event) => event.summary),
     ).toContain("Session stopped");

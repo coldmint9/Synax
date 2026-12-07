@@ -149,7 +149,7 @@ export function SessionTranscript({
     [pending, runs, messages],
   );
   const responseRunId =
-    projected.run?.id ?? (pending ? null : session?.activeRunId);
+    projected.run?.id ?? (pending ? pending.message.runId : session?.activeRunId);
   const responseRun =
     projected.run ?? runs.find((run) => run.id === responseRunId);
   const persistedAssistantText = useMemo(() => {

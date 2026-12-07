@@ -198,6 +198,13 @@ impl ToolHostSessions {
         ))
     }
 
+    /// Read the acquisition identity without waiting for a host request.
+    pub(crate) fn generation_snapshot(&self, session_id: &str) -> Option<u64> {
+        let slot = self.slots.lock().get(session_id).cloned()?;
+        let generation = slot.generation.load(Ordering::SeqCst);
+        (generation > 0).then_some(generation)
+    }
+
     
     
     
